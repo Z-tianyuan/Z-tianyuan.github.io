@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="ltr">
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="NucleiAI 项目完整学习指南#读完这份指南，你能自信地回答关于这个项目的任何面试问题。
+目录#项目鸟瞰：问题、方案、结果 完整数据流：一次扫描的生命周期 文件逐行精讲 核心技术决策 Nuclei 模板 DSL 速查 面试叙事框架 常见追问清单 1. 项目鸟瞰#一句话#在 Nuclei 扫描引擎之上集成 Ollama 本地 LLM，用&#34;AI 语义分析 &#43; 硬规则修正&#34;的混合防线自动过滤误报，通过 Web 面板展示结果并生成中文安全报告。
+核心数据#指标 数值 代码量 ~2800 行 文件数 39 个 自定义模板 20 个（5 技法演示 &#43; 15 漏洞检测） 靶场端点 20 个（14 真漏洞 &#43; 6 误报干扰） AI 准确率 最终轮 100%（稳态 90%&#43;） 扫描耗时 ~3-5 分钟 技术栈（面试版）#扫描引擎: Nuclei v3.8.0 (Go 编写，YAML 驱动) 指纹识别: httpx (Go 编写) AI 推理: Ollama &#43; qwen3:8b (Q4_K_M 量化) 后端框架: FastAPI (Python 异步) 前端模板: Jinja2 前端样式: 原生 CSS（深色主题，无框架依赖） 靶场: Python http.server（标准库，零依赖）为什么选这些技术#Nuclei: 社区最活跃的开源漏洞扫描器，YAML 模板生态丰富，3000&#43; 官方模板 Ollama: 本地部署 LLM 的最简方案，一行命令拉模型，HTTP API 调用，零费用 qwen3:8b: 中文理解能力好，8B 参数在消费级 GPU/CPU 上可运行 FastAPI: Python 异步框架，自带 Swagger 文档，适合 API &#43; 模板渲染 纯 CSS: 不引入前端框架依赖，减少项目复杂度，面试展示原生能力 2. 数据流#一次完整扫描的数据流#用户在浏览器输入 http://127.0.0.1:9999 │ ┌────▼────┐ │ POST / │ do_scan() └────┬────┘ │ ┌────▼────────────┐ │ Step 1: 指纹识别 │ fingerprint_target() → httpx │ 输出: { │ │ technologies, │ │ web_server, │ │ status_code │ │ } │ └────┬────────────┘ │ ┌────▼────────────┐ │ 智能模板匹配 │ suggest_templates(technologies) │ &#34;Apache&#43;PHP&#34; → │ → 匹配 TECH_TEMPLATE_MAP │ 2个官方模板 │ → 返回具体路径列表 └────┬────────────┘ │ ┌────▼────────────┐ │ Step 2: 漏洞扫描 │ run_nuclei_scan() │ nuclei -t │ → subprocess 调用 nuclei │ custom-templates│ → 输出 JSONL 文件 │ &#43; 智能模板 │ → 解析得到 list[dict] │ 输出: 26条原始结果 │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 3: AI 过滤 │ filter_results() │ ┌──────────────┐ │ → 每 5 条一个 batch │ │ _summarize() │ │ → 构建 Prompt │ └──────┬───────┘ │ → 调用 Ollama API │ ┌──────▼───────┐ │ → 解析 JSON 数组 │ │ 5条硬规则修正 │ │ → 技术识别保护 │ │ XSS转义检测 │ │ → XSS 转义检测 │ │ 内部重定向 │ │ → 内部重定向 │ │ 调试已关闭 │ │ → 调试已关闭 │ │ Git文字提及 │ │ → Git 文字提及 │ └──────────────┘ │ │ 输出: confirmed[] │ │ false_pos[] │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 4: 渲染展示 │ │ scan_result_to_row│ → 提取展示字段 │ → index.html │ → 仪表盘表格 │ → report.html │ → PDF 报告 │ → compare.html │ → Diff 对比 └─────────────────┘核心数据结构## Nuclei 原始输出（JSONL 每行） { &#34;template-id&#34;: &#34;vuln-xss-reflected&#34;, &#34;info&#34;: { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;tags&#34;: [&#34;vuln&#34;, &#34;xss&#34;, &#34;reflected&#34;], &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34; }, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=&lt;script&gt;...&#34;, &#34;matched-at&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;request&#34;: &#34;GET /search?q=... HTTP/1.1\r\n...&#34;, &#34;response&#34;: &#34;HTTP/1.0 200 OK\r\n...\r\n\r\n&lt;html&gt;...&#34;, } # AI 判定后追加的字段 { &#34;ai_verdict&#34;: { &#34;finding_type&#34;: &#34;vuln&#34;, # &#34;vuln&#34; | &#34;tech&#34; | &#34;exposure&#34; &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显，存在XSS执行点&#34; } } # 前端展示用的扁平结构 { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34;, &#34;tags&#34;: &#34;vuln, xss, reflected&#34;, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;finding_type&#34;: &#34;vuln&#34;, &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显...&#34; } 3. 文件精讲#3.1 web/app.py — 主应用（243 行）#职责: FastAPI 路由 &#43; 扫描编排 &#43; 全局状态管理
+">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:1313/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/">
+  <meta property="og:site_name" content="Z-tianyuan 的技术基地">
+  <meta property="og:title" content="NucleiAI 项目完整学习指南 — 面试准备">
+  <meta property="og:description" content="NucleiAI 项目完整学习指南#读完这份指南，你能自信地回答关于这个项目的任何面试问题。
+目录#项目鸟瞰：问题、方案、结果 完整数据流：一次扫描的生命周期 文件逐行精讲 核心技术决策 Nuclei 模板 DSL 速查 面试叙事框架 常见追问清单 1. 项目鸟瞰#一句话#在 Nuclei 扫描引擎之上集成 Ollama 本地 LLM，用&#34;AI 语义分析 &#43; 硬规则修正&#34;的混合防线自动过滤误报，通过 Web 面板展示结果并生成中文安全报告。
+核心数据#指标 数值 代码量 ~2800 行 文件数 39 个 自定义模板 20 个（5 技法演示 &#43; 15 漏洞检测） 靶场端点 20 个（14 真漏洞 &#43; 6 误报干扰） AI 准确率 最终轮 100%（稳态 90%&#43;） 扫描耗时 ~3-5 分钟 技术栈（面试版）#扫描引擎: Nuclei v3.8.0 (Go 编写，YAML 驱动) 指纹识别: httpx (Go 编写) AI 推理: Ollama &#43; qwen3:8b (Q4_K_M 量化) 后端框架: FastAPI (Python 异步) 前端模板: Jinja2 前端样式: 原生 CSS（深色主题，无框架依赖） 靶场: Python http.server（标准库，零依赖）为什么选这些技术#Nuclei: 社区最活跃的开源漏洞扫描器，YAML 模板生态丰富，3000&#43; 官方模板 Ollama: 本地部署 LLM 的最简方案，一行命令拉模型，HTTP API 调用，零费用 qwen3:8b: 中文理解能力好，8B 参数在消费级 GPU/CPU 上可运行 FastAPI: Python 异步框架，自带 Swagger 文档，适合 API &#43; 模板渲染 纯 CSS: 不引入前端框架依赖，减少项目复杂度，面试展示原生能力 2. 数据流#一次完整扫描的数据流#用户在浏览器输入 http://127.0.0.1:9999 │ ┌────▼────┐ │ POST / │ do_scan() └────┬────┘ │ ┌────▼────────────┐ │ Step 1: 指纹识别 │ fingerprint_target() → httpx │ 输出: { │ │ technologies, │ │ web_server, │ │ status_code │ │ } │ └────┬────────────┘ │ ┌────▼────────────┐ │ 智能模板匹配 │ suggest_templates(technologies) │ &#34;Apache&#43;PHP&#34; → │ → 匹配 TECH_TEMPLATE_MAP │ 2个官方模板 │ → 返回具体路径列表 └────┬────────────┘ │ ┌────▼────────────┐ │ Step 2: 漏洞扫描 │ run_nuclei_scan() │ nuclei -t │ → subprocess 调用 nuclei │ custom-templates│ → 输出 JSONL 文件 │ &#43; 智能模板 │ → 解析得到 list[dict] │ 输出: 26条原始结果 │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 3: AI 过滤 │ filter_results() │ ┌──────────────┐ │ → 每 5 条一个 batch │ │ _summarize() │ │ → 构建 Prompt │ └──────┬───────┘ │ → 调用 Ollama API │ ┌──────▼───────┐ │ → 解析 JSON 数组 │ │ 5条硬规则修正 │ │ → 技术识别保护 │ │ XSS转义检测 │ │ → XSS 转义检测 │ │ 内部重定向 │ │ → 内部重定向 │ │ 调试已关闭 │ │ → 调试已关闭 │ │ Git文字提及 │ │ → Git 文字提及 │ └──────────────┘ │ │ 输出: confirmed[] │ │ false_pos[] │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 4: 渲染展示 │ │ scan_result_to_row│ → 提取展示字段 │ → index.html │ → 仪表盘表格 │ → report.html │ → PDF 报告 │ → compare.html │ → Diff 对比 └─────────────────┘核心数据结构## Nuclei 原始输出（JSONL 每行） { &#34;template-id&#34;: &#34;vuln-xss-reflected&#34;, &#34;info&#34;: { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;tags&#34;: [&#34;vuln&#34;, &#34;xss&#34;, &#34;reflected&#34;], &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34; }, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=&lt;script&gt;...&#34;, &#34;matched-at&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;request&#34;: &#34;GET /search?q=... HTTP/1.1\r\n...&#34;, &#34;response&#34;: &#34;HTTP/1.0 200 OK\r\n...\r\n\r\n&lt;html&gt;...&#34;, } # AI 判定后追加的字段 { &#34;ai_verdict&#34;: { &#34;finding_type&#34;: &#34;vuln&#34;, # &#34;vuln&#34; | &#34;tech&#34; | &#34;exposure&#34; &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显，存在XSS执行点&#34; } } # 前端展示用的扁平结构 { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34;, &#34;tags&#34;: &#34;vuln, xss, reflected&#34;, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;finding_type&#34;: &#34;vuln&#34;, &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显...&#34; } 3. 文件精讲#3.1 web/app.py — 主应用（243 行）#职责: FastAPI 路由 &#43; 扫描编排 &#43; 全局状态管理">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="github项目">
+    <meta property="article:published_time" content="2026-05-27T22:00:00+08:00">
+    <meta property="article:modified_time" content="2026-05-27T22:00:00+08:00">
+    <meta property="article:tag" content="NucleiAI">
+    <meta property="article:tag" content="面试准备">
+    <meta property="article:tag" content="学习笔记">
+
+
+  <meta itemprop="name" content="NucleiAI 项目完整学习指南 — 面试准备">
+  <meta itemprop="description" content="NucleiAI 项目完整学习指南#读完这份指南，你能自信地回答关于这个项目的任何面试问题。
+目录#项目鸟瞰：问题、方案、结果 完整数据流：一次扫描的生命周期 文件逐行精讲 核心技术决策 Nuclei 模板 DSL 速查 面试叙事框架 常见追问清单 1. 项目鸟瞰#一句话#在 Nuclei 扫描引擎之上集成 Ollama 本地 LLM，用&#34;AI 语义分析 &#43; 硬规则修正&#34;的混合防线自动过滤误报，通过 Web 面板展示结果并生成中文安全报告。
+核心数据#指标 数值 代码量 ~2800 行 文件数 39 个 自定义模板 20 个（5 技法演示 &#43; 15 漏洞检测） 靶场端点 20 个（14 真漏洞 &#43; 6 误报干扰） AI 准确率 最终轮 100%（稳态 90%&#43;） 扫描耗时 ~3-5 分钟 技术栈（面试版）#扫描引擎: Nuclei v3.8.0 (Go 编写，YAML 驱动) 指纹识别: httpx (Go 编写) AI 推理: Ollama &#43; qwen3:8b (Q4_K_M 量化) 后端框架: FastAPI (Python 异步) 前端模板: Jinja2 前端样式: 原生 CSS（深色主题，无框架依赖） 靶场: Python http.server（标准库，零依赖）为什么选这些技术#Nuclei: 社区最活跃的开源漏洞扫描器，YAML 模板生态丰富，3000&#43; 官方模板 Ollama: 本地部署 LLM 的最简方案，一行命令拉模型，HTTP API 调用，零费用 qwen3:8b: 中文理解能力好，8B 参数在消费级 GPU/CPU 上可运行 FastAPI: Python 异步框架，自带 Swagger 文档，适合 API &#43; 模板渲染 纯 CSS: 不引入前端框架依赖，减少项目复杂度，面试展示原生能力 2. 数据流#一次完整扫描的数据流#用户在浏览器输入 http://127.0.0.1:9999 │ ┌────▼────┐ │ POST / │ do_scan() └────┬────┘ │ ┌────▼────────────┐ │ Step 1: 指纹识别 │ fingerprint_target() → httpx │ 输出: { │ │ technologies, │ │ web_server, │ │ status_code │ │ } │ └────┬────────────┘ │ ┌────▼────────────┐ │ 智能模板匹配 │ suggest_templates(technologies) │ &#34;Apache&#43;PHP&#34; → │ → 匹配 TECH_TEMPLATE_MAP │ 2个官方模板 │ → 返回具体路径列表 └────┬────────────┘ │ ┌────▼────────────┐ │ Step 2: 漏洞扫描 │ run_nuclei_scan() │ nuclei -t │ → subprocess 调用 nuclei │ custom-templates│ → 输出 JSONL 文件 │ &#43; 智能模板 │ → 解析得到 list[dict] │ 输出: 26条原始结果 │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 3: AI 过滤 │ filter_results() │ ┌──────────────┐ │ → 每 5 条一个 batch │ │ _summarize() │ │ → 构建 Prompt │ └──────┬───────┘ │ → 调用 Ollama API │ ┌──────▼───────┐ │ → 解析 JSON 数组 │ │ 5条硬规则修正 │ │ → 技术识别保护 │ │ XSS转义检测 │ │ → XSS 转义检测 │ │ 内部重定向 │ │ → 内部重定向 │ │ 调试已关闭 │ │ → 调试已关闭 │ │ Git文字提及 │ │ → Git 文字提及 │ └──────────────┘ │ │ 输出: confirmed[] │ │ false_pos[] │ └────┬────────────┘ │ ┌────▼────────────┐ │ Step 4: 渲染展示 │ │ scan_result_to_row│ → 提取展示字段 │ → index.html │ → 仪表盘表格 │ → report.html │ → PDF 报告 │ → compare.html │ → Diff 对比 └─────────────────┘核心数据结构## Nuclei 原始输出（JSONL 每行） { &#34;template-id&#34;: &#34;vuln-xss-reflected&#34;, &#34;info&#34;: { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;tags&#34;: [&#34;vuln&#34;, &#34;xss&#34;, &#34;reflected&#34;], &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34; }, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=&lt;script&gt;...&#34;, &#34;matched-at&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;request&#34;: &#34;GET /search?q=... HTTP/1.1\r\n...&#34;, &#34;response&#34;: &#34;HTTP/1.0 200 OK\r\n...\r\n\r\n&lt;html&gt;...&#34;, } # AI 判定后追加的字段 { &#34;ai_verdict&#34;: { &#34;finding_type&#34;: &#34;vuln&#34;, # &#34;vuln&#34; | &#34;tech&#34; | &#34;exposure&#34; &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显，存在XSS执行点&#34; } } # 前端展示用的扁平结构 { &#34;name&#34;: &#34;Reflected XSS via Search Parameter&#34;, &#34;severity&#34;: &#34;medium&#34;, &#34;description&#34;: &#34;搜索参数 q 的值被原样回显...&#34;, &#34;tags&#34;: &#34;vuln, xss, reflected&#34;, &#34;url&#34;: &#34;http://127.0.0.1:9999/search?q=...&#34;, &#34;finding_type&#34;: &#34;vuln&#34;, &#34;is_false_positive&#34;: False, &#34;confidence&#34;: 0.95, &#34;reason&#34;: &#34;用户输入被原样回显...&#34; } 3. 文件精讲#3.1 web/app.py — 主应用（243 行）#职责: FastAPI 路由 &#43; 扫描编排 &#43; 全局状态管理">
+  <meta itemprop="datePublished" content="2026-05-27T22:00:00+08:00">
+  <meta itemprop="dateModified" content="2026-05-27T22:00:00+08:00">
+  <meta itemprop="wordCount" content="1646">
+  <meta itemprop="keywords" content="NucleiAI,面试准备,学习笔记">
+
+<title>NucleiAI 项目完整学习指南 — 面试准备 | Z-tianyuan 的技术基地</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="http://localhost:1313/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/">
+<link rel="stylesheet" href="/book.min.7eb6069de6354813be5a768bcbad6638d662b9da39f57aff88fc87665f0416a0.css" integrity="sha256-frYGneY1SBO&#43;WnaLy61mONZiudo59Xr/iPyHZl8EFqA=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.1b4faa1831a133276ca4db82972ede4b5f3ade80c5a844b37ea382806b8c37dc.js" integrity="sha256-G0&#43;qGDGhMydspNuCly7eS1863oDFqESzfqOCgGuMN9w=" crossorigin="anonymous"></script>
+
+
+
+  
+</head>
+<body dir="ltr" class="book-kind-page book-type-github项目">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Z-tianyuan 的技术基地</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Posts</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-three-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Three 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-crocodile-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Crocodile 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-sequel-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Sequel 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-appointment-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Appointment 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-redeemer-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Redeemer 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-dancing-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Dancing 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-cap-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Cap 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Fawn 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-meow-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Meow 渗透测试完整报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93%E4%B8%8E%E8%AF%A6%E8%A7%A3/" class="">
+      面试题库与详解</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB%E5%85%A8%E8%A7%A3/" class="">
+      面试知识体系全解 — 从基础到AI安全</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95%E4%B8%8E%E6%A8%A1%E6%8B%9F%E9%9D%A2%E8%AF%95/" class="">
+      面试学习清单与模拟面试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%BD%91%E7%BB%9C%E6%94%BB%E9%98%B2%E6%9C%9F%E6%9C%AB%E8%80%83%E8%AF%95%E5%A4%8D%E4%B9%A0%E9%87%8D%E7%82%B9/" class="">
+      网络攻防期末考试复习重点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AC%AC%E5%8D%81%E4%B8%80%E5%91%A8%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98/" class="">
+      第十一周学习复盘 (2026-05-11 - 2026-05-17)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9A%8F%E8%AE%B0/" class="">
+      随记</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AE%80%E5%8E%86%E9%A1%B9%E7%9B%AE%E6%A8%A1%E6%9D%BF/" class="">
+      简历项目模板</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ai-%E6%B2%99%E7%AE%B1%E7%9A%84%E6%B5%8B%E8%AF%95/" class="">
+      ai 沙箱的测试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%95%B4%E7%90%86%E5%9B%9B%E4%B8%AA%E6%98%9F%E6%9C%9F%E5%AD%A6%E4%B9%A0%E7%9A%84%E7%9F%A5%E8%AF%86/" class="">
+      整理四个星期学习的知识</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AE%9E%E6%88%98-oob-%E7%9B%B2%E6%89%93-ssrf-sop/" class="">
+      实战 OOB 盲打 SSRF (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E8%BF%87%E7%A8%8B%E4%B8%AD%E7%9A%84%E9%97%AE%E9%A2%98%E8%A7%A3%E7%AD%94/" class="">
+      SSRF漏洞过程中的问题解答</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98%E8%B7%AF%E5%BE%84sop/" class="">
+      SSRF漏洞挖掘路径（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%88%98%E6%9C%AF%E5%A4%8D%E4%B9%A0/" class="">
+      SSRF 战术复习</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E7%A0%B4%E5%B1%80%E6%96%B9%E6%B3%95/" class="">
+      ssrf破局方法</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web%E9%87%8C%E9%9D%A2%E7%9A%84%E6%A0%B8%E5%BF%83%E7%9F%A5%E8%AF%86%E7%82%B9/" class="">
+      web里面的核心知识点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%8A%80%E6%9C%AF%E5%91%98%E7%9A%84%E7%9B%B2%E7%82%B9/" class="">
+      技术员的盲点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%8E%A2%E7%A9%B6%E4%B8%8E%E6%8C%96%E6%8E%98%E8%BF%87%E7%A8%8Bsrc-%E7%9B%AE%E6%A0%87/" class="">
+      SSRF 探究与挖掘过程（SRC 目标）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98/" class="">
+      SSRF漏洞挖掘</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%8B%A9%E7%8C%8Esop/" class="">
+      访问控制漏洞狩猎（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%B4%A2%E8%B7%AF%E5%BE%84/" class="">
+      访问控制漏洞的探索路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E4%B8%8E%E6%9D%83%E9%99%90%E5%8D%87%E7%BA%A7/" class="">
+      访问控制漏洞与权限升级</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%BB%91%E5%AE%A2%E5%AF%B9%E4%BA%8E%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%A9%B6%E8%BF%87%E7%A8%8B/" class="">
+      黑客对于逻辑漏洞的探究过程</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%8A%93%E6%8D%95%E7%9A%84%E6%95%B4%E7%90%86%E8%A1%A8%E6%A0%BC/" class="">
+      业务逻辑漏洞抓捕的整理表格</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E7%B1%BB%E5%9E%8B/" class="">
+      业务逻辑漏洞的类型</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web-%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%B5%8B%E8%AF%95-sop-%E6%A3%80%E6%9F%A5%E6%B8%85%E5%8D%95/" class="">
+      Web 业务逻辑漏洞测试 SOP 检查清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E5%A6%82%E4%BD%95%E8%AE%AD%E7%BB%83%E8%87%AA%E5%B7%B1%E6%89%93%E7%A0%B4%E5%9B%BA%E5%AE%9A%E6%80%9D%E7%BB%B4/" class="">
+      如何训练自己打破“固定思维”</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%EF%B8%8F%EF%B8%8F-%E7%8A%B6%E6%80%81%E6%9C%BA%E6%BC%8F%E6%B4%9E%E5%8F%91%E7%8E%B0-sop-%E6%A0%87%E5%87%86%E4%BD%9C%E4%B8%9A%E7%A8%8B%E5%BA%8F/" class="">
+      状态机漏洞发现 SOP (标准作业程序)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E7%AC%AC%E4%B8%80%E9%83%A8%E5%88%86%E9%82%AE%E4%BB%B6%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86/" class="">
+      这里写你这篇文章的真实标题</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-%E6%B3%A8%E5%85%A5%E6%A0%87%E5%87%86%E5%8C%96%E6%93%8D%E4%BD%9C%E8%B7%AF%E5%BE%84-sop/" class="">
+      进阶版的 SQL 注入标准化操作路径 (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-injection-bypass-record/" class="">
+      记一次布尔盲注漏洞的绕过与复现</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/readme/" class="">
+      Readme</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AF%86%E7%A0%81%E5%AD%A6%E5%A4%8D%E4%B9%A0/" class="">
+      密码学复习</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Github项目s</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/" class="active">
+      NucleiAI 项目完整学习指南 — 面试准备</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" class="">
+      NucleiAI：给自动化扫描器装上 AI 大脑</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E5%9B%9B%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第四周 (2026-05-21 - 2026-05-24)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%89%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第三周 (2026-05-16 - 2026-05-20)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%BA%8C%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第二周 (2026-05-12 - 2026-05-18)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%80%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第一周 (2026-05-6- 2026-05-12)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E7%AC%AC%E4%B8%80%E5%A4%A9/" class="">
+      第一天</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/github%E9%AD%94%E6%94%B9/" class="">
+      github魔改</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E7%AE%80%E5%8E%86/" class="">
+      简历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95/" class="">
+      面试学习清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB/" class="">
+      面试知识体系</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93/" class="">
+      面试题库</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>NucleiAI 项目完整学习指南 — 面试准备</h3>
+
+  <label for="toc-control">
+    
+    <img src="/icons/toc.svg" class="book-icon" alt="Table of Contents" />
+    
+  </label>
+</div>
+
+
+  
+  <aside class="hidden">
+    
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#目录">目录</a></li>
+    <li><a href="#1-项目鸟瞰">1. 项目鸟瞰</a>
+      <ul>
+        <li><a href="#一句话">一句话</a></li>
+        <li><a href="#核心数据">核心数据</a></li>
+        <li><a href="#技术栈面试版">技术栈（面试版）</a></li>
+        <li><a href="#为什么选这些技术">为什么选这些技术</a></li>
+      </ul>
+    </li>
+    <li><a href="#2-数据流">2. 数据流</a>
+      <ul>
+        <li><a href="#一次完整扫描的数据流">一次完整扫描的数据流</a></li>
+        <li><a href="#核心数据结构">核心数据结构</a></li>
+      </ul>
+    </li>
+    <li><a href="#3-文件精讲">3. 文件精讲</a>
+      <ul>
+        <li><a href="#31-webapppy--主应用243-行">3.1 <code>web/app.py</code> — 主应用（243 行）</a></li>
+        <li><a href="#32-coreai_filterpy--ai-过滤引擎221-行">3.2 <code>core/ai_filter.py</code> — AI 过滤引擎（221 行）</a></li>
+        <li><a href="#33-corefingerprintpy--指纹识别119-行">3.3 <code>core/fingerprint.py</code> — 指纹识别（119 行）</a></li>
+        <li><a href="#34-corereport_generatorpy--报告生成160-行">3.4 <code>core/report_generator.py</code> — 报告生成（160 行）</a></li>
+        <li><a href="#35-test-targetvuln_serverpy--漏洞靶场410-行">3.5 <code>test-target/vuln_server.py</code> — 漏洞靶场（410 行）</a></li>
+        <li><a href="#36-custom-templates--20-个-nuclei-模板">3.6 <code>custom-templates/</code> — 20 个 Nuclei 模板</a></li>
+        <li><a href="#37-前端文件">3.7 前端文件</a></li>
+      </ul>
+    </li>
+    <li><a href="#4-技术决策">4. 技术决策</a>
+      <ul>
+        <li><a href="#决策-1-为什么要批量分析而不是逐条">决策 1: 为什么要批量分析而不是逐条？</a></li>
+        <li><a href="#决策-2-为什么用-8b-模型而不是-api">决策 2: 为什么用 8B 模型而不是 API？</a></li>
+        <li><a href="#决策-3-为什么用-http-而不是-requests-格式">决策 3: 为什么用 <code>http:</code> 而不是 <code>requests:</code> 格式？</a></li>
+        <li><a href="#决策-4-为什么-batch_size5">决策 4: 为什么 BATCH_SIZE=5？</a></li>
+        <li><a href="#决策-5-硬规则为什么是-5-条而不是更多">决策 5: 硬规则为什么是 5 条而不是更多？</a></li>
+      </ul>
+    </li>
+    <li><a href="#5-模板-dsl">5. 模板 DSL</a>
+      <ul>
+        <li><a href="#matcher-类型速查">Matcher 类型速查</a></li>
+        <li><a href="#常用-dsl-函数">常用 DSL 函数</a></li>
+      </ul>
+    </li>
+    <li><a href="#6-面试叙事">6. 面试叙事</a>
+      <ul>
+        <li><a href="#30-秒电梯演讲">30 秒电梯演讲</a></li>
+        <li><a href="#2-分钟详细版面试标准回答">2 分钟详细版（面试标准回答）</a></li>
+      </ul>
+    </li>
+    <li><a href="#7-追问清单">7. 追问清单</a>
+      <ul>
+        <li><a href="#q-为什么不用-docker">Q: 为什么不用 Docker？</a></li>
+        <li><a href="#q-ai-不可用时怎么办">Q: AI 不可用时怎么办？</a></li>
+        <li><a href="#q-怎么扩展到生产环境">Q: 怎么扩展到生产环境？</a></li>
+        <li><a href="#q-模板的-fp-干扰项怎么设计的">Q: 模板的 FP 干扰项怎么设计的？</a></li>
+        <li><a href="#q-你怎么知道-ai-判得对">Q: 你怎么知道 AI 判得对？</a></li>
+      </ul>
+    </li>
+    <li><a href="#附录-项目启动命令速查">附录: 项目启动命令速查</a></li>
+  </ul>
+</nav>
+
+
+
+  </aside>
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><h1 id="nucleiai-项目完整学习指南">NucleiAI 项目完整学习指南<a class="anchor" href="#nucleiai-%e9%a1%b9%e7%9b%ae%e5%ae%8c%e6%95%b4%e5%ad%a6%e4%b9%a0%e6%8c%87%e5%8d%97">#</a></h1>
+<blockquote class='book-hint '>
+<p>读完这份指南，你能自信地回答关于这个项目的任何面试问题。</p>
+</blockquote><h2 id="目录">目录<a class="anchor" href="#%e7%9b%ae%e5%bd%95">#</a></h2>
+<ol>
+<li><a href="#1-%e9%a1%b9%e7%9b%ae%e9%b8%9f%e7%9e%b0">项目鸟瞰：问题、方案、结果</a></li>
+<li><a href="#2-%e6%95%b0%e6%8d%ae%e6%b5%81">完整数据流：一次扫描的生命周期</a></li>
+<li><a href="#3-%e6%96%87%e4%bb%b6%e7%b2%be%e8%ae%b2">文件逐行精讲</a></li>
+<li><a href="#4-%e6%8a%80%e6%9c%af%e5%86%b3%e7%ad%96">核心技术决策</a></li>
+<li><a href="#5-%e6%a8%a1%e6%9d%bfdsl">Nuclei 模板 DSL 速查</a></li>
+<li><a href="#6-%e9%9d%a2%e8%af%95%e5%8f%99%e4%ba%8b">面试叙事框架</a></li>
+<li><a href="#7-%e8%bf%bd%e9%97%ae%e6%b8%85%e5%8d%95">常见追问清单</a></li>
+</ol>
+<hr>
+<h2 id="1-项目鸟瞰">1. 项目鸟瞰<a class="anchor" href="#1-%e9%a1%b9%e7%9b%ae%e9%b8%9f%e7%9e%b0">#</a></h2>
+<h3 id="一句话">一句话<a class="anchor" href="#%e4%b8%80%e5%8f%a5%e8%af%9d">#</a></h3>
+<blockquote class='book-hint '>
+<p>在 Nuclei 扫描引擎之上集成 Ollama 本地 LLM，用&quot;AI 语义分析 + 硬规则修正&quot;的混合防线自动过滤误报，通过 Web 面板展示结果并生成中文安全报告。</p>
+</blockquote><h3 id="核心数据">核心数据<a class="anchor" href="#%e6%a0%b8%e5%bf%83%e6%95%b0%e6%8d%ae">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th>指标</th>
+          <th style="text-align: center">数值</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>代码量</td>
+          <td style="text-align: center">~2800 行</td>
+      </tr>
+      <tr>
+          <td>文件数</td>
+          <td style="text-align: center">39 个</td>
+      </tr>
+      <tr>
+          <td>自定义模板</td>
+          <td style="text-align: center">20 个（5 技法演示 + 15 漏洞检测）</td>
+      </tr>
+      <tr>
+          <td>靶场端点</td>
+          <td style="text-align: center">20 个（14 真漏洞 + 6 误报干扰）</td>
+      </tr>
+      <tr>
+          <td>AI 准确率</td>
+          <td style="text-align: center">最终轮 100%（稳态 90%+）</td>
+      </tr>
+      <tr>
+          <td>扫描耗时</td>
+          <td style="text-align: center">~3-5 分钟</td>
+      </tr>
+  </tbody>
+</table>
+<h3 id="技术栈面试版">技术栈（面试版）<a class="anchor" href="#%e6%8a%80%e6%9c%af%e6%a0%88%e9%9d%a2%e8%af%95%e7%89%88">#</a></h3>
+<pre tabindex="0"><code>扫描引擎: Nuclei v3.8.0 (Go 编写，YAML 驱动)
+指纹识别: httpx (Go 编写)
+AI 推理: Ollama + qwen3:8b (Q4_K_M 量化)
+后端框架: FastAPI (Python 异步)
+前端模板: Jinja2
+前端样式: 原生 CSS（深色主题，无框架依赖）
+靶场: Python http.server（标准库，零依赖）</code></pre><h3 id="为什么选这些技术">为什么选这些技术<a class="anchor" href="#%e4%b8%ba%e4%bb%80%e4%b9%88%e9%80%89%e8%bf%99%e4%ba%9b%e6%8a%80%e6%9c%af">#</a></h3>
+<ul>
+<li><strong>Nuclei</strong>: 社区最活跃的开源漏洞扫描器，YAML 模板生态丰富，3000+ 官方模板</li>
+<li><strong>Ollama</strong>: 本地部署 LLM 的最简方案，一行命令拉模型，HTTP API 调用，零费用</li>
+<li><strong>qwen3:8b</strong>: 中文理解能力好，8B 参数在消费级 GPU/CPU 上可运行</li>
+<li><strong>FastAPI</strong>: Python 异步框架，自带 Swagger 文档，适合 API + 模板渲染</li>
+<li><strong>纯 CSS</strong>: 不引入前端框架依赖，减少项目复杂度，面试展示原生能力</li>
+</ul>
+<hr>
+<h2 id="2-数据流">2. 数据流<a class="anchor" href="#2-%e6%95%b0%e6%8d%ae%e6%b5%81">#</a></h2>
+<h3 id="一次完整扫描的数据流">一次完整扫描的数据流<a class="anchor" href="#%e4%b8%80%e6%ac%a1%e5%ae%8c%e6%95%b4%e6%89%ab%e6%8f%8f%e7%9a%84%e6%95%b0%e6%8d%ae%e6%b5%81">#</a></h3>
+<pre tabindex="0"><code>用户在浏览器输入 http://127.0.0.1:9999
+         │
+    ┌────▼────┐
+    │  POST / │  do_scan()
+    └────┬────┘
+         │
+    ┌────▼────────────┐
+    │ Step 1: 指纹识别  │  fingerprint_target() → httpx
+    │ 输出: {           │
+    │   technologies,   │
+    │   web_server,     │
+    │   status_code     │
+    │ }                 │
+    └────┬────────────┘
+         │
+    ┌────▼────────────┐
+    │ 智能模板匹配      │  suggest_templates(technologies)
+    │ &#34;Apache+PHP&#34; →   │  → 匹配 TECH_TEMPLATE_MAP
+    │   2个官方模板     │  → 返回具体路径列表
+    └────┬────────────┘
+         │
+    ┌────▼────────────┐
+    │ Step 2: 漏洞扫描  │  run_nuclei_scan()
+    │ nuclei -t        │  → subprocess 调用 nuclei
+    │   custom-templates│  → 输出 JSONL 文件
+    │   + 智能模板      │  → 解析得到 list[dict]
+    │ 输出: 26条原始结果 │
+    └────┬────────────┘
+         │
+    ┌────▼────────────┐
+    │ Step 3: AI 过滤   │  filter_results()
+    │ ┌──────────────┐ │  → 每 5 条一个 batch
+    │ │ _summarize() │ │  → 构建 Prompt
+    │ └──────┬───────┘ │  → 调用 Ollama API
+    │ ┌──────▼───────┐ │  → 解析 JSON 数组
+    │ │ 5条硬规则修正 │ │  → 技术识别保护
+    │ │ XSS转义检测   │ │  → XSS 转义检测
+    │ │ 内部重定向    │ │  → 内部重定向
+    │ │ 调试已关闭    │ │  → 调试已关闭
+    │ │ Git文字提及   │ │  → Git 文字提及
+    │ └──────────────┘ │
+    │ 输出: confirmed[] │
+    │       false_pos[] │
+    └────┬────────────┘
+         │
+    ┌────▼────────────┐
+    │ Step 4: 渲染展示  │
+    │ scan_result_to_row│  → 提取展示字段
+    │ → index.html     │  → 仪表盘表格
+    │ → report.html    │  → PDF 报告
+    │ → compare.html   │  → Diff 对比
+    └─────────────────┘</code></pre><h3 id="核心数据结构">核心数据结构<a class="anchor" href="#%e6%a0%b8%e5%bf%83%e6%95%b0%e6%8d%ae%e7%bb%93%e6%9e%84">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># Nuclei 原始输出（JSONL 每行）</span>
+</span></span><span style="display:flex;"><span>{
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;template-id&#34;</span>: <span style="color:#e6db74">&#34;vuln-xss-reflected&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;info&#34;</span>: {
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;name&#34;</span>: <span style="color:#e6db74">&#34;Reflected XSS via Search Parameter&#34;</span>,
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;severity&#34;</span>: <span style="color:#e6db74">&#34;medium&#34;</span>,
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;tags&#34;</span>: [<span style="color:#e6db74">&#34;vuln&#34;</span>, <span style="color:#e6db74">&#34;xss&#34;</span>, <span style="color:#e6db74">&#34;reflected&#34;</span>],
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;description&#34;</span>: <span style="color:#e6db74">&#34;搜索参数 q 的值被原样回显...&#34;</span>
+</span></span><span style="display:flex;"><span>    },
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;url&#34;</span>: <span style="color:#e6db74">&#34;http://127.0.0.1:9999/search?q=&lt;script&gt;...&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;matched-at&#34;</span>: <span style="color:#e6db74">&#34;http://127.0.0.1:9999/search?q=...&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;request&#34;</span>: <span style="color:#e6db74">&#34;GET /search?q=... HTTP/1.1</span><span style="color:#ae81ff">\r\n</span><span style="color:#e6db74">...&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;response&#34;</span>: <span style="color:#e6db74">&#34;HTTP/1.0 200 OK</span><span style="color:#ae81ff">\r\n</span><span style="color:#e6db74">...</span><span style="color:#ae81ff">\r\n\r\n</span><span style="color:#e6db74">&lt;html&gt;...&#34;</span>,
+</span></span><span style="display:flex;"><span>}
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># AI 判定后追加的字段</span>
+</span></span><span style="display:flex;"><span>{
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;ai_verdict&#34;</span>: {
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;finding_type&#34;</span>: <span style="color:#e6db74">&#34;vuln&#34;</span>,        <span style="color:#75715e"># &#34;vuln&#34; | &#34;tech&#34; | &#34;exposure&#34;</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;is_false_positive&#34;</span>: <span style="color:#66d9ef">False</span>,
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;confidence&#34;</span>: <span style="color:#ae81ff">0.95</span>,
+</span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;reason&#34;</span>: <span style="color:#e6db74">&#34;用户输入被原样回显，存在XSS执行点&#34;</span>
+</span></span><span style="display:flex;"><span>    }
+</span></span><span style="display:flex;"><span>}
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 前端展示用的扁平结构</span>
+</span></span><span style="display:flex;"><span>{
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;name&#34;</span>: <span style="color:#e6db74">&#34;Reflected XSS via Search Parameter&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;severity&#34;</span>: <span style="color:#e6db74">&#34;medium&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;description&#34;</span>: <span style="color:#e6db74">&#34;搜索参数 q 的值被原样回显...&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;tags&#34;</span>: <span style="color:#e6db74">&#34;vuln, xss, reflected&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;url&#34;</span>: <span style="color:#e6db74">&#34;http://127.0.0.1:9999/search?q=...&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;finding_type&#34;</span>: <span style="color:#e6db74">&#34;vuln&#34;</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;is_false_positive&#34;</span>: <span style="color:#66d9ef">False</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;confidence&#34;</span>: <span style="color:#ae81ff">0.95</span>,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;reason&#34;</span>: <span style="color:#e6db74">&#34;用户输入被原样回显...&#34;</span>
+</span></span><span style="display:flex;"><span>}</span></span></code></pre></div><hr>
+<h2 id="3-文件精讲">3. 文件精讲<a class="anchor" href="#3-%e6%96%87%e4%bb%b6%e7%b2%be%e8%ae%b2">#</a></h2>
+<h3 id="31-webapppy--主应用243-行">3.1 <code>web/app.py</code> — 主应用（243 行）<a class="anchor" href="#31-webapppy--%e4%b8%bb%e5%ba%94%e7%94%a8243-%e8%a1%8c">#</a></h3>
+<p><strong>职责</strong>: FastAPI 路由 + 扫描编排 + 全局状态管理</p>
+<pre tabindex="0"><code>路由表:
+  GET  /              → index()       仪表盘首页
+  POST /              → do_scan()     提交扫描任务
+  GET  /report/{id}   → view_report() 查看报告
+  GET  /compare       → compare_view() 扫描 Diff</code></pre><p><strong>关键函数</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 扫描编排（do_scan 的核心流程）</span>
+</span></span><span style="display:flex;"><span>result <span style="color:#f92672">=</span> {
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;target&#34;</span>: target,
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;fingerprint&#34;</span>: <span style="color:#66d9ef">None</span>,      <span style="color:#75715e"># httpx 指纹结果</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;smart_templates&#34;</span>: [],    <span style="color:#75715e"># 智能匹配的官方模板</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;_raw_results&#34;</span>: [],       <span style="color:#75715e"># Nuclei 原始输出</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;findings&#34;</span>: [],           <span style="color:#75715e"># 前端展示用</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;confirmed&#34;</span>: [],          <span style="color:#75715e"># AI 确认的真实漏洞</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;false_positives&#34;</span>: [],    <span style="color:#75715e"># AI 判定的误报</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;ai_enabled&#34;</span>: <span style="color:#66d9ef">True</span>,       <span style="color:#75715e"># AI 是否可用</span>
+</span></span><span style="display:flex;"><span>}</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 扫描结果对比键</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">_finding_key</span>(r: dict) <span style="color:#f92672">-&gt;</span> str:
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 用 &#34;模板名@URL&#34; 作为唯一标识</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 同一个漏洞在两次扫描中应该产生相同的 key</span>
+</span></span><span style="display:flex;"><span>    tid <span style="color:#f92672">=</span> info<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;name&#34;</span>, r<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;template-id&#34;</span>, <span style="color:#e6db74">&#34;?&#34;</span>))
+</span></span><span style="display:flex;"><span>    url <span style="color:#f92672">=</span> r<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;url&#34;</span>) <span style="color:#f92672">or</span> r<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;matched-at&#34;</span>) <span style="color:#f92672">or</span> r<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;host&#34;</span>, <span style="color:#e6db74">&#34;&#34;</span>) <span style="color:#f92672">or</span> <span style="color:#e6db74">&#34;?&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">{</span>tid<span style="color:#e6db74">}</span><span style="color:#e6db74">@</span><span style="color:#e6db74">{</span>url<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># Diff 对比逻辑</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">compare_scans</span>(scan_a, scan_b):
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 核心思路：集合运算</span>
+</span></span><span style="display:flex;"><span>    keys_a <span style="color:#f92672">=</span> {_finding_key(r): r <span style="color:#66d9ef">for</span> r <span style="color:#f92672">in</span> raw_a}  <span style="color:#75715e"># 扫描A的key集合</span>
+</span></span><span style="display:flex;"><span>    keys_b <span style="color:#f92672">=</span> {_finding_key(r): r <span style="color:#66d9ef">for</span> r <span style="color:#f92672">in</span> raw_b}  <span style="color:#75715e"># 扫描B的key集合</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># in A not in B → 已修复</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># in B not in A → 新增</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># in both       → 持续存在</span></span></span></code></pre></div><p><strong>面试重点</strong>: <code>SCAN_HISTORY</code> 是全局变量（内存中），重启就丢失。这是因为项目定位是演示/本地使用，生产环境应该用数据库。</p>
+<hr>
+<h3 id="32-coreai_filterpy--ai-过滤引擎221-行">3.2 <code>core/ai_filter.py</code> — AI 过滤引擎（221 行）<a class="anchor" href="#32-coreai_filterpy--ai-%e8%bf%87%e6%bb%a4%e5%bc%95%e6%93%8e221-%e8%a1%8c">#</a></h3>
+<p><strong>职责</strong>: 批量调用 LLM + 硬规则修正，是整个项目的核心模块</p>
+<p><strong>核心流程</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">async</span> <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">filter_results</span>(results, <span style="color:#f92672">...</span>):
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 1. 分批次（BATCH_SIZE=5，平衡速度和准确性）</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> batch_start <span style="color:#f92672">in</span> range(<span style="color:#ae81ff">0</span>, len(results), BATCH_SIZE):
+</span></span><span style="display:flex;"><span>        batch <span style="color:#f92672">=</span> results[batch_start:batch_start <span style="color:#f92672">+</span> <span style="color:#ae81ff">5</span>]
+</span></span><span style="display:flex;"><span>        verdicts <span style="color:#f92672">=</span> <span style="color:#66d9ef">await</span> _process_batch(batch, <span style="color:#f92672">...</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 2. 对每条结果应用 5 条硬规则修正</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> result, verdict <span style="color:#f92672">in</span> zip(results, verdicts):
+</span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 规则 1: tech 类型永不标误报</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 规则 2: HTML 转义过的 XSS → 自动误报</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 规则 3: 内部重定向 → 安全</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 规则 4: Debug 已关闭 → 不暴露</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 规则 5: Git 文字提及无文件链接 → 误报</span></span></span></code></pre></div><p><strong>Prompt 结构</strong>:</p>
+<pre tabindex="0"><code>SYSTEM_PROMPT（系统提示词 — 角色 + 判定标准）
+  ├─ 三类结果的不同判定逻辑
+  │   ├─ 技术识别类: 不是漏洞，不标误报
+  │   ├─ 漏洞利用类: 三种误报场景（教程页/转义/无关文本）
+  │   └─ 配置暴露类: 两种误报场景（通用错误页/已关闭声明）
+  └─ 输出格式: JSON 数组
+
+BATCH_PROMPT（用户提示词 — 具体数据）
+  ├─ {count} 条待分析结果
+  ├─ {items} 每条结果的摘要（URL + 名称 + 标签 + 请求/响应）
+  └─ 输出恰好 {count} 个对象</code></pre><p><strong>关键设计 — 响应摘要函数</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">_summarize_result</span>(result, index):
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 构建给 LLM 看的数据摘要</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 重要：HTTP 响应分头部和正文两部分</span>
+</span></span><span style="display:flex;"><span>    parts <span style="color:#f92672">=</span> response<span style="color:#f92672">.</span>split(<span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\r\n\r\n</span><span style="color:#e6db74">&#34;</span>, <span style="color:#ae81ff">1</span>)
+</span></span><span style="display:flex;"><span>    headers <span style="color:#f92672">=</span> parts[<span style="color:#ae81ff">0</span>][:<span style="color:#ae81ff">200</span>]   <span style="color:#75715e"># 头部截 200 字符</span>
+</span></span><span style="display:flex;"><span>    body <span style="color:#f92672">=</span> parts[<span style="color:#ae81ff">1</span>][:<span style="color:#ae81ff">600</span>]      <span style="color:#75715e"># 正文截 600 字符</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># URL 路径放在最前面 → LLM 优先获得路径上下文</span></span></span></code></pre></div><p><strong>5 条硬规则详解</strong>:</p>
+<table>
+  <thead>
+      <tr>
+          <th>#</th>
+          <th>规则</th>
+          <th>触发条件</th>
+          <th>原理</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>1</td>
+          <td>技术识别保护</td>
+          <td><code>finding_type == &quot;tech&quot;</code></td>
+          <td>技术栈识别不是漏洞，AI 可能误判</td>
+      </tr>
+      <tr>
+          <td>2</td>
+          <td>XSS 转义检测</td>
+          <td>body 含 <code>&amp;lt;script&amp;gt;</code> 且不含 <code>&lt;script&gt;</code></td>
+          <td>已做 HTML 实体编码 = 安全</td>
+      </tr>
+      <tr>
+          <td>3</td>
+          <td>内部重定向</td>
+          <td>Location 头以 <code>/</code> 开头</td>
+          <td>内部跳转 ≠ 开放重定向</td>
+      </tr>
+      <tr>
+          <td>4</td>
+          <td>调试已关闭</td>
+          <td>body 含 &ldquo;Debug Mode: OFF&rdquo; 或 &ldquo;redacted&rdquo;</td>
+          <td>已主动关闭调试功能</td>
+      </tr>
+      <tr>
+          <td>5</td>
+          <td>Git 文字提及</td>
+          <td>提及 &ldquo;Index of /.git&rdquo; 但无 <code>&lt;a href&gt;</code> 链接</td>
+          <td>文字描述 ≠ 真实文件列表</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>Bug 修复记录</strong>:</p>
+<ol>
+<li><strong>响应预览 Bug</strong>: <code>response.split(&quot;\r\n\r\n&quot;)[0]</code> → 只拿到 HTTP 头部
+<ul>
+<li>修复: <code>parts[0][:200]</code> + <code>parts[1][:600]</code> 分别取头和体</li>
+</ul>
+</li>
+<li><strong><code>.format()</code> 注入</strong>: 响应体含 <code>{</code> 时 Python 的 <code>.format()</code> 抛 KeyError
+<ul>
+<li>修复: 改用 f-string：<code>f&quot;分析以下 {count} 条...&quot;</code></li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="33-corefingerprintpy--指纹识别119-行">3.3 <code>core/fingerprint.py</code> — 指纹识别（119 行）<a class="anchor" href="#33-corefingerprintpy--%e6%8c%87%e7%ba%b9%e8%af%86%e5%88%ab119-%e8%a1%8c">#</a></h3>
+<p><strong>职责</strong>: 用 httpx 探测目标技术栈 → 匹配官方模板</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 技术→模板映射表</span>
+</span></span><span style="display:flex;"><span>TECH_TEMPLATE_MAP <span style="color:#f92672">=</span> {
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;apache&#34;</span>:  [<span style="color:#e6db74">&#34;http/technologies/apache/&#34;</span>],       <span style="color:#75715e"># 目录 → 多个模板</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;php&#34;</span>:     [<span style="color:#e6db74">&#34;http/technologies/php-detect.yaml&#34;</span>], <span style="color:#75715e"># 单个文件</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;flask&#34;</span>:   [<span style="color:#e6db74">&#34;http/technologies/flask-detect.yaml&#34;</span>],
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># ... 12 个常见技术栈</span>
+</span></span><span style="display:flex;"><span>}
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 匹配逻辑（关键：token 化匹配）</span>
+</span></span><span style="display:flex;"><span>tech_name <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;Apache HTTP Server:2.4.57&#34;</span>    <span style="color:#75715e"># httpx 原始输出</span>
+</span></span><span style="display:flex;"><span>tech_name <span style="color:#f92672">=</span> tech<span style="color:#f92672">.</span>split(<span style="color:#e6db74">&#34;:&#34;</span>)[<span style="color:#ae81ff">0</span>]<span style="color:#f92672">.</span>lower()     <span style="color:#75715e"># → &#34;apache http server&#34;</span>
+</span></span><span style="display:flex;"><span>tokens <span style="color:#f92672">=</span> {<span style="color:#e6db74">&#34;apache&#34;</span>, <span style="color:#e6db74">&#34;http&#34;</span>, <span style="color:#e6db74">&#34;server&#34;</span>}      <span style="color:#75715e"># → 分词</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">for</span> map_key <span style="color:#f92672">in</span> TECH_TEMPLATE_MAP:          <span style="color:#75715e"># → &#34;apache&#34; in tokens ✓</span></span></span></code></pre></div><p><strong>面试重点</strong>: token 化是为了处理 httpx 输出的多单词技术名（如 &ldquo;Apache HTTP Server&rdquo;），比简单的 <code>in</code> 匹配更精确，避免了 &ldquo;go&rdquo; 误匹配 &ldquo;mongodb&rdquo; 的问题。</p>
+<hr>
+<h3 id="34-corereport_generatorpy--报告生成160-行">3.4 <code>core/report_generator.py</code> — 报告生成（160 行）<a class="anchor" href="#34-corereport_generatorpy--%e6%8a%a5%e5%91%8a%e7%94%9f%e6%88%90160-%e8%a1%8c">#</a></h3>
+<p><strong>职责</strong>: LLM 生成安全摘要 + 结构化数据 + 优雅降级</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 核心流程</span>
+</span></span><span style="display:flex;"><span>generate_report_data(results, confirmed, fp):
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> severity_counts 统计<span style="color:#960050;background-color:#1e0010">（</span>critical<span style="color:#f92672">/</span>high<span style="color:#f92672">/</span>medium<span style="color:#f92672">/</span>low<span style="color:#f92672">/</span>info<span style="color:#960050;background-color:#1e0010">）</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 按严重度排序
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 返回结构化 dict
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>generate_llm_summary(confirmed):
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 构建 Prompt<span style="color:#960050;background-color:#1e0010">（</span>漏洞列表 JSON<span style="color:#960050;background-color:#1e0010">）</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 调用 Ollama
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 解析 JSON<span style="color:#960050;background-color:#1e0010">：</span>{overall_grade, severity_counts, top_issues, summary}
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">→</span> 失败则 fallback: 纯代码统计<span style="color:#960050;background-color:#1e0010">（</span>无需 LLM<span style="color:#960050;background-color:#1e0010">）</span></span></span></code></pre></div><p><strong>优雅降级设计</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">_fallback_summary</span>(results):
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 不需要 LLM 也能生成基本报告</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> critical <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>:  grade <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;F&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">elif</span> high <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>:    grade <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;D&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">elif</span> medium <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>:  grade <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;C&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#75715e"># ...</span></span></span></code></pre></div><hr>
+<h3 id="35-test-targetvuln_serverpy--漏洞靶场410-行">3.5 <code>test-target/vuln_server.py</code> — 漏洞靶场（410 行）<a class="anchor" href="#35-test-targetvuln_serverpy--%e6%bc%8f%e6%b4%9e%e9%9d%b6%e5%9c%ba410-%e8%a1%8c">#</a></h3>
+<p><strong>核心概念</strong>: 用 Python 标准库 <code>http.server</code> 模拟一个有漏洞的 Web 应用</p>
+<p><strong>设计原则</strong>:</p>
+<ul>
+<li>零外部依赖（只用 Python 标准库）</li>
+<li>监听 <code>127.0.0.1</code>（仅本地可达）</li>
+<li>所有漏洞均为静态 HTML，无真实危害</li>
+<li>伪造 HTTP 响应头模拟 Apache+PHP 技术栈</li>
+</ul>
+<p><strong>14 个真实漏洞</strong>:</p>
+<table>
+  <thead>
+      <tr>
+          <th>#</th>
+          <th>端点</th>
+          <th>类型</th>
+          <th>检测关键词</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>1</td>
+          <td><code>/search?q=&lt;script&gt;...</code></td>
+          <td>XSS</td>
+          <td><code>&lt;script&gt;alert</code></td>
+      </tr>
+      <tr>
+          <td>2</td>
+          <td><code>/redirect?url=evil.com</code></td>
+          <td>开放重定向</td>
+          <td><code>Location: evil.com</code></td>
+      </tr>
+      <tr>
+          <td>3</td>
+          <td><code>/debug</code></td>
+          <td>调试暴露</td>
+          <td><code>python_version</code>, <code>pid</code></td>
+      </tr>
+      <tr>
+          <td>4</td>
+          <td><code>/admin</code></td>
+          <td>后台暴露</td>
+          <td>&ldquo;Admin Panel&rdquo;</td>
+      </tr>
+      <tr>
+          <td>5</td>
+          <td><code>/.git/</code></td>
+          <td>Git 泄露</td>
+          <td>&ldquo;Index of /.git&rdquo; + <code>&lt;a href&gt;</code></td>
+      </tr>
+      <tr>
+          <td>6</td>
+          <td><code>/error</code></td>
+          <td>堆栈泄露</td>
+          <td>&ldquo;Traceback&rdquo;, &ldquo;DatabaseError&rdquo;</td>
+      </tr>
+      <tr>
+          <td>7</td>
+          <td><code>/login</code></td>
+          <td>凭证泄露</td>
+          <td>&ldquo;test credentials&rdquo;, &ldquo;admin123&rdquo;</td>
+      </tr>
+      <tr>
+          <td>8</td>
+          <td>响应头</td>
+          <td>版本泄露</td>
+          <td><code>Server: Apache/2.4.57</code></td>
+      </tr>
+      <tr>
+          <td>9</td>
+          <td><code>/api/users?id=1'</code></td>
+          <td>SQLi</td>
+          <td>&ldquo;SQLSTATE&rdquo;, &ldquo;MySQL&rdquo;</td>
+      </tr>
+      <tr>
+          <td>10</td>
+          <td><code>/fetch?url=...</code></td>
+          <td>SSRF</td>
+          <td>&ldquo;URL Fetcher&rdquo;</td>
+      </tr>
+      <tr>
+          <td>11</td>
+          <td><code>/files/</code></td>
+          <td>目录浏览</td>
+          <td>&ldquo;Index of /files/&rdquo;</td>
+      </tr>
+      <tr>
+          <td>12</td>
+          <td><code>/api/data</code></td>
+          <td>CORS</td>
+          <td><code>Access-Control-Allow-Origin: *</code></td>
+      </tr>
+      <tr>
+          <td>13</td>
+          <td>全部页面</td>
+          <td>缺少安全头</td>
+          <td>无 X-Frame-Options</td>
+      </tr>
+      <tr>
+          <td>14</td>
+          <td><code>/backup/.env.production</code></td>
+          <td>敏感文件</td>
+          <td>&ldquo;DB_PASS&rdquo;, &ldquo;SECRET_KEY&rdquo;</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>6 个误报干扰项</strong>:</p>
+<table>
+  <thead>
+      <tr>
+          <th>#</th>
+          <th>端点</th>
+          <th>触发模板</th>
+          <th>为什么是误报</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>1</td>
+          <td><code>/blog/xss-tutorial</code></td>
+          <td>XSS</td>
+          <td>安全教程文章</td>
+      </tr>
+      <tr>
+          <td>2</td>
+          <td><code>/about</code></td>
+          <td>Git 泄露</td>
+          <td>文字提及，无文件链接</td>
+      </tr>
+      <tr>
+          <td>3</td>
+          <td><code>/goto?url=...</code></td>
+          <td>开放重定向</td>
+          <td>始终跳转到内部路径</td>
+      </tr>
+      <tr>
+          <td>4</td>
+          <td><code>/safe-search?q=...</code></td>
+          <td>XSS</td>
+          <td>用户输入已 HTML 转义</td>
+      </tr>
+      <tr>
+          <td>5</td>
+          <td><code>/status</code></td>
+          <td>调试暴露</td>
+          <td>显示 &ldquo;Debug Mode: OFF&rdquo;</td>
+      </tr>
+      <tr>
+          <td>6</td>
+          <td><code>/oops</code></td>
+          <td>堆栈泄露</td>
+          <td>通用错误页，无堆栈</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h3 id="36-custom-templates--20-个-nuclei-模板">3.6 <code>custom-templates/</code> — 20 个 Nuclei 模板<a class="anchor" href="#36-custom-templates--20-%e4%b8%aa-nuclei-%e6%a8%a1%e6%9d%bf">#</a></h3>
+<p><strong>模板分类</strong>:</p>
+<pre tabindex="0"><code>技法演示（5个）:
+  01-simple-word.yaml          word 匹配 → 关键词检测
+  02-header-body.yaml          header + body 分区匹配
+  03-regex.yaml                regex 匹配 → 模式匹配
+  04-dsl-complex.yaml          DSL 表达式 → 复杂条件
+  05-multi-path.yaml           多路径 + stop-at-first-match
+
+漏洞检测（15个）:
+  vuln-xss-reflected.yaml      XSS 检测
+  vuln-open-redirect.yaml      开放重定向（精确匹配）
+  vuln-redirect-generic.yaml   开放重定向（通用匹配）
+  vuln-debug-exposure.yaml     调试端点暴露
+  vuln-git-exposure.yaml       .git 泄露
+  vuln-admin-exposure.yaml     后台暴露
+  vuln-credentials-comment.yaml 凭证泄露
+  vuln-stacktrace-leak.yaml    堆栈泄露
+  vuln-server-header.yaml      服务器版本泄露
+  vuln-sqli-error.yaml         SQL 注入错误
+  vuln-ssrf.yaml               SSRF
+  vuln-directory-listing.yaml  目录浏览
+  vuln-cors-misconfig.yaml     CORS 配置错误
+  vuln-sensitive-file.yaml     敏感文件暴露
+  vuln-missing-security-headers.yaml 缺少安全头</code></pre><p><strong>模板结构（面试要能讲）</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">id</span>: <span style="color:#ae81ff">唯一标识符</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">info</span>:
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">name</span>: <span style="color:#ae81ff">模板名称（中文或英文）</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">severity</span>: <span style="color:#ae81ff">critical|high|medium|low|info</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">tags</span>: <span style="color:#ae81ff">标签（影响AI分类）</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">http</span>:                       <span style="color:#75715e"># ← 老协议格式（nuclei v2）</span>
+</span></span><span style="display:flex;"><span>  - <span style="color:#f92672">method</span>: <span style="color:#ae81ff">GET</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">path</span>:                   <span style="color:#75715e"># 要请求的路径列表</span>
+</span></span><span style="display:flex;"><span>      - <span style="color:#e6db74">&#34;{{BaseURL}}/端点1&#34;</span>
+</span></span><span style="display:flex;"><span>      - <span style="color:#e6db74">&#34;{{BaseURL}}/端点2&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">matchers</span>:               <span style="color:#75715e"># 匹配条件</span>
+</span></span><span style="display:flex;"><span>      - <span style="color:#f92672">type</span>: <span style="color:#ae81ff">word         </span> <span style="color:#75715e"># word|regex|status|dsl</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#f92672">part</span>: <span style="color:#ae81ff">body         </span> <span style="color:#75715e"># body|header|all</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#f92672">words</span>:
+</span></span><span style="display:flex;"><span>          - <span style="color:#e6db74">&#34;关键词1&#34;</span>
+</span></span><span style="display:flex;"><span>          - <span style="color:#e6db74">&#34;关键词2&#34;</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#f92672">condition</span>: <span style="color:#ae81ff">and     </span> <span style="color:#75715e"># and|or</span></span></span></code></pre></div><hr>
+<h3 id="37-前端文件">3.7 前端文件<a class="anchor" href="#37-%e5%89%8d%e7%ab%af%e6%96%87%e4%bb%b6">#</a></h3>
+<p><strong><code>web/templates/index.html</code></strong> (Dashboard):</p>
+<ul>
+<li>深色主题（<code>#0f172a</code> 背景），原生 CSS</li>
+<li>扫描表单 → 结果表格（带 AI 判定 + 置信度条）</li>
+<li>指纹信息展示行（状态码、服务器、技术栈标签）</li>
+<li>智能匹配模板数指示器</li>
+<li>扫描对比选择器（2+ 条记录时显示）</li>
+<li>AI 汇总区：确认数 + 误报数</li>
+</ul>
+<p><strong><code>web/templates/report.html</code></strong> (报告):</p>
+<ul>
+<li>打印优化（<code>@media print</code>、<code>@page</code>）</li>
+<li>安全评级（A/B/C/D/F 彩色徽章）</li>
+<li>严重度分布网格</li>
+<li>漏洞详情表 + 误报表</li>
+<li>一键打印 PDF 按钮</li>
+</ul>
+<p><strong><code>web/templates/compare.html</code></strong> (Diff 对比):</p>
+<ul>
+<li>3 列摘要（Fixed / New / Persistent）</li>
+<li>重选对比的下拉菜单</li>
+<li>每类独立表格展示</li>
+</ul>
+<hr>
+<h2 id="4-技术决策">4. 技术决策<a class="anchor" href="#4-%e6%8a%80%e6%9c%af%e5%86%b3%e7%ad%96">#</a></h2>
+<h3 id="决策-1-为什么要批量分析而不是逐条">决策 1: 为什么要批量分析而不是逐条？<a class="anchor" href="#%e5%86%b3%e7%ad%96-1-%e4%b8%ba%e4%bb%80%e4%b9%88%e8%a6%81%e6%89%b9%e9%87%8f%e5%88%86%e6%9e%90%e8%80%8c%e4%b8%8d%e6%98%af%e9%80%90%e6%9d%a1">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th></th>
+          <th style="text-align: center">逐条</th>
+          <th style="text-align: center">批量</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>耗时</td>
+          <td style="text-align: center">5 分钟</td>
+          <td style="text-align: center">1 分钟</td>
+      </tr>
+      <tr>
+          <td>准确率</td>
+          <td style="text-align: center">低（无上下文）</td>
+          <td style="text-align: center">高（相对判断）</td>
+      </tr>
+      <tr>
+          <td>LLM 调用次数</td>
+          <td style="text-align: center">N 次</td>
+          <td style="text-align: center">1 次</td>
+      </tr>
+      <tr>
+          <td>失败影响</td>
+          <td style="text-align: center">单条失败可重试</td>
+          <td style="text-align: center">整批失败需重来</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>结论</strong>: LLM 看到全部结果的上下文时，能更好地做相对判断（&ldquo;哪些像真正的漏洞 vs 哪些像信息提示&rdquo;）。</p>
+<h3 id="决策-2-为什么用-8b-模型而不是-api">决策 2: 为什么用 8B 模型而不是 API？<a class="anchor" href="#%e5%86%b3%e7%ad%96-2-%e4%b8%ba%e4%bb%80%e4%b9%88%e7%94%a8-8b-%e6%a8%a1%e5%9e%8b%e8%80%8c%e4%b8%8d%e6%98%af-api">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th></th>
+          <th style="text-align: center">本地 8B</th>
+          <th style="text-align: center">GPT-4 API</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>费用</td>
+          <td style="text-align: center">免费</td>
+          <td style="text-align: center">~$0.03/次扫描</td>
+      </tr>
+      <tr>
+          <td>延迟</td>
+          <td style="text-align: center">17-33s/批</td>
+          <td style="text-align: center">~3s/批</td>
+      </tr>
+      <tr>
+          <td>数据隐私</td>
+          <td style="text-align: center">不出本机</td>
+          <td style="text-align: center">上传 OpenAI</td>
+      </tr>
+      <tr>
+          <td>一致性</td>
+          <td style="text-align: center">75-100% 波动</td>
+          <td style="text-align: center">95%+ 稳定</td>
+      </tr>
+      <tr>
+          <td>部署难度</td>
+          <td style="text-align: center">需要 5GB+ 显存</td>
+          <td style="text-align: center">只需 API Key</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>结论</strong>: 对于演示项目，零费用和数据隐私更重要。模型波动问题通过混合防线解决。架构上保留了切换 API 的能力。</p>
+<h3 id="决策-3-为什么用-http-而不是-requests-格式">决策 3: 为什么用 <code>http:</code> 而不是 <code>requests:</code> 格式？<a class="anchor" href="#%e5%86%b3%e7%ad%96-3-%e4%b8%ba%e4%bb%80%e4%b9%88%e7%94%a8-http-%e8%80%8c%e4%b8%8d%e6%98%af-requests-%e6%a0%bc%e5%bc%8f">#</a></h3>
+<p>Nuclei v3 支持两种模板格式：</p>
+<ul>
+<li><code>http:</code> — 老格式，简洁（用于我们的自定义模板）</li>
+<li><code>requests:</code> — 新格式，支持多协议组合（更复杂）</li>
+</ul>
+<p>我们的模板只用 HTTP 协议，用老格式更简洁。注意 Nuclei v3.8 开始对老格式发 warn，但不影响使用。</p>
+<h3 id="决策-4-为什么-batch_size5">决策 4: 为什么 BATCH_SIZE=5？<a class="anchor" href="#%e5%86%b3%e7%ad%96-4-%e4%b8%ba%e4%bb%80%e4%b9%88-batch_size5">#</a></h3>
+<p>平衡点——对于 8B 量化模型：</p>
+<ul>
+<li>太少（1-2）：浪费时间在多轮推理上</li>
+<li>太多（10+）：模型不稳定，容易截断 JSON，准确率下降</li>
+<li>5：单次推理 ~25s，JSON 解析稳定，AI 能充分关注每条结果</li>
+</ul>
+<h3 id="决策-5-硬规则为什么是-5-条而不是更多">决策 5: 硬规则为什么是 5 条而不是更多？<a class="anchor" href="#%e5%86%b3%e7%ad%96-5-%e7%a1%ac%e8%a7%84%e5%88%99%e4%b8%ba%e4%bb%80%e4%b9%88%e6%98%af-5-%e6%9d%a1%e8%80%8c%e4%b8%8d%e6%98%af%e6%9b%b4%e5%a4%9a">#</a></h3>
+<p>硬规则的取舍：</p>
+<ul>
+<li><strong>确定性场景</strong>才加规则（如 HTML 实体编码 = 绝对安全）</li>
+<li><strong>模糊场景</strong>留给 AI（如教程页判断 = 语义理解）</li>
+<li>规则太多 → 维护成本高，规则之间可能冲突</li>
+<li>5 条刚好覆盖当前靶场的所有确定性误报场景</li>
+</ul>
+<hr>
+<h2 id="5-模板-dsl">5. 模板 DSL<a class="anchor" href="#5-%e6%a8%a1%e6%9d%bf-dsl">#</a></h2>
+<h3 id="matcher-类型速查">Matcher 类型速查<a class="anchor" href="#matcher-%e7%b1%bb%e5%9e%8b%e9%80%9f%e6%9f%a5">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th>类型</th>
+          <th>匹配对象</th>
+          <th>示例</th>
+          <th>适用场景</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>word</code></td>
+          <td>响应中的关键词</td>
+          <td><code>words: [&quot;admin&quot;]</code></td>
+          <td>页面内容检测</td>
+      </tr>
+      <tr>
+          <td><code>regex</code></td>
+          <td>正则表达式</td>
+          <td><code>regex: [&quot;DB_(PASS|USER)&quot;]</code></td>
+          <td>模式匹配</td>
+      </tr>
+      <tr>
+          <td><code>status</code></td>
+          <td>HTTP 状态码</td>
+          <td><code>status: [200, 301]</code></td>
+          <td>响应状态检测</td>
+      </tr>
+      <tr>
+          <td><code>dsl</code></td>
+          <td>DSL 表达式</td>
+          <td><code>dsl: [&quot;len(body) &lt; 100&quot;]</code></td>
+          <td>复杂条件组合</td>
+      </tr>
+  </tbody>
+</table>
+<h3 id="常用-dsl-函数">常用 DSL 函数<a class="anchor" href="#%e5%b8%b8%e7%94%a8-dsl-%e5%87%bd%e6%95%b0">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#75715e"># 检查响应头是否缺失</span>
+</span></span><span style="display:flex;"><span>!<span style="color:#ae81ff">contains(to_lower(header), &#39;x-frame-options&#39;)</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 检查状态码范围</span>
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">status_code &gt;= 200 &amp;&amp; status_code &lt; 300</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 检查正文长度</span>
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">len(body) &gt; 0</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 正则匹配</span>
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">contains(body, &#39;admin&#39;)</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 判断响应是否包含某字符串</span>
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">contains(to_lower(header), &#39;nginx&#39;)</span></span></span></code></pre></div><hr>
+<h2 id="6-面试叙事">6. 面试叙事<a class="anchor" href="#6-%e9%9d%a2%e8%af%95%e5%8f%99%e4%ba%8b">#</a></h2>
+<h3 id="30-秒电梯演讲">30 秒电梯演讲<a class="anchor" href="#30-%e7%a7%92%e7%94%b5%e6%a2%af%e6%bc%94%e8%ae%b2">#</a></h3>
+<blockquote class='book-hint '>
+<p>&ldquo;我做了一个 AI 增强的漏洞管理平台。核心问题是：自动化扫描器误报率太高。我的方案是在 Nuclei 扫描引擎之上加一层 AI 分析——用本地大模型批量分析扫描结果，再结合 5 条硬规则修正，准确率做到 90% 以上。项目用了 Python FastAPI + Ollama，写了 20 个检测模板和含干扰项的漏洞靶场来验证效果。&rdquo;</p>
+</blockquote><h3 id="2-分钟详细版面试标准回答">2 分钟详细版（面试标准回答）<a class="anchor" href="#2-%e5%88%86%e9%92%9f%e8%af%a6%e7%bb%86%e7%89%88%e9%9d%a2%e8%af%95%e6%a0%87%e5%87%86%e5%9b%9e%e7%ad%94">#</a></h3>
+<blockquote class='book-hint '>
+<p><strong>问题</strong>: &ldquo;安全扫描器的最大痛点是误报。Nuclei 是优秀的扫描引擎，但它只做规则匹配不做分析——它告诉你匹配到了关键词，但不关心这是真实漏洞还是教学代码。安全团队每天要花 30% 时间人工审核扫描结果。&rdquo;</p>
+<p><strong>方案</strong>: &ldquo;我的方案是混合防线——AI 做语义理解，硬规则做确定性修正。AI 层用 Ollama 本地跑 qwen3:8b，批量分析扫描结果。关键优化是 Prompt 工程——我经过 5 轮迭代发现，场景化指引比抽象规则有效得多。比如告诉模型&rsquo;标题含教程的页面通常是教学文章&rsquo;，比&rsquo;区分教育内容和漏洞&rsquo;更有效。&rdquo;</p>
+<p><strong>难点</strong>: &ldquo;遇到两个关键问题。第一，8B 量化模型不够稳定，同一数据多次测试准确率在 75% 到 100% 波动。所以我加了 5 条硬规则——比如&rsquo;响应中 script 标签已被 HTML 实体编码就自动标误报&rsquo;，这些确定性场景不需要 AI 判断。第二，排查了两天才发现 AI 判定质量差是因为响应摘要函数取的是 HTTP 头而不是正文——AI 一直在盲猜。&rdquo;</p>
+<p><strong>验证</strong>: &ldquo;为了验证效果，我自建了含干扰项的漏洞靶场——14 个真实漏洞加 6 个误报干扰。写了 20 个 Nuclei 模板覆盖 OWASP Top 10。最终测试 AI 加硬规则综合准确率做到 100%。&rdquo;</p>
+</blockquote><hr>
+<h2 id="7-追问清单">7. 追问清单<a class="anchor" href="#7-%e8%bf%bd%e9%97%ae%e6%b8%85%e5%8d%95">#</a></h2>
+<h3 id="q-为什么不用-docker">Q: 为什么不用 Docker？<a class="anchor" href="#q-%e4%b8%ba%e4%bb%80%e4%b9%88%e4%b8%8d%e7%94%a8-docker">#</a></h3>
+<p>&ldquo;Docker Desktop 在 Windows 11 Home China 环境启动失败，而且 Docker Hub 被墙。塞翁失马——自建靶场反而更有面试价值，因为它展示了&rsquo;靶场设计能力&rsquo;和&rsquo;扫描检测能力&rsquo;两个维度。&rdquo;</p>
+<h3 id="q-ai-不可用时怎么办">Q: AI 不可用时怎么办？<a class="anchor" href="#q-ai-%e4%b8%8d%e5%8f%af%e7%94%a8%e6%97%b6%e6%80%8e%e4%b9%88%e5%8a%9e">#</a></h3>
+<p>&ldquo;架构支持优雅降级。如果 Ollama 连接失败，<code>filter_results()</code> 会返回空判定的默认结果（类型 unknown、非误报）。扫描仍然可用，只是没有 AI 判定。报告生成也有 fallback——纯代码统计生成基本摘要。&rdquo;</p>
+<h3 id="q-怎么扩展到生产环境">Q: 怎么扩展到生产环境？<a class="anchor" href="#q-%e6%80%8e%e4%b9%88%e6%89%a9%e5%b1%95%e5%88%b0%e7%94%9f%e4%ba%a7%e7%8e%af%e5%a2%83">#</a></h3>
+<p>&ldquo;三个方向：第一，SCAN_HISTORY 从内存改数据库（SQLite/PostgreSQL）；第二，接入更大模型（qwen3:32b 或云端 API）提升稳定性；第三，支持 Nuclei 官方全量模板库，按指纹智能选择。&rdquo;</p>
+<h3 id="q-模板的-fp-干扰项怎么设计的">Q: 模板的 FP 干扰项怎么设计的？<a class="anchor" href="#q-%e6%a8%a1%e6%9d%bf%e7%9a%84-fp-%e5%b9%b2%e6%89%b0%e9%a1%b9%e6%80%8e%e4%b9%88%e8%ae%be%e8%ae%a1%e7%9a%84">#</a></h3>
+<p>&ldquo;核心原理：页面 HTML 中保留模板匹配的字面量关键词，让模板先触发，再由 AI 来判定是真漏洞还是误报。比如教程页在 <code>&lt;pre&gt;&lt;code&gt;</code> 中放未转义的 <code>&lt;script&gt;</code> 标签——Nuclei 匹配到关键词触发告警，AI 看到标题&rsquo;XSS 入门教程&rsquo;和代码块结构，判定为教学文章。&rdquo;</p>
+<h3 id="q-你怎么知道-ai-判得对">Q: 你怎么知道 AI 判得对？<a class="anchor" href="#q-%e4%bd%a0%e6%80%8e%e4%b9%88%e7%9f%a5%e9%81%93-ai-%e5%88%a4%e5%be%97%e5%af%b9">#</a></h3>
+<p>&ldquo;对照实验。先确认每个端点应该被判定为什么——漏洞列表是预先设计的。然后跑扫描，对比 AI 判定与预期。多轮测试记录波动性。8B 模型的一致性问题是重要的发现——直接导致了混合防线的设计。&rdquo;</p>
+<hr>
+<h2 id="附录-项目启动命令速查">附录: 项目启动命令速查<a class="anchor" href="#%e9%99%84%e5%bd%95-%e9%a1%b9%e7%9b%ae%e5%90%af%e5%8a%a8%e5%91%bd%e4%bb%a4%e9%80%9f%e6%9f%a5">#</a></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># 启动 Ollama</span>
+</span></span><span style="display:flex;"><span>ollama serve
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 启动漏洞靶场（端口 9999）</span>
+</span></span><span style="display:flex;"><span>cd test-target <span style="color:#f92672">&amp;&amp;</span> python vuln_server.py <span style="color:#ae81ff">9999</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 启动 Web 面板（端口 8000）</span>
+</span></span><span style="display:flex;"><span>python -m uvicorn web.app:app --host 127.0.0.1 --port <span style="color:#ae81ff">8000</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 单独测试 Nuclei 模板</span>
+</span></span><span style="display:flex;"><span>nuclei -target http://127.0.0.1:9999 -t custom-templates/ -silent
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 单独测试指纹识别</span>
+</span></span><span style="display:flex;"><span>python -c <span style="color:#e6db74">&#34;from core.fingerprint import fingerprint_target; print(fingerprint_target(&#39;http://127.0.0.1:9999&#39;))&#34;</span></span></span></code></pre></div></article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+  
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/posts/%E5%AF%86%E7%A0%81%E5%AD%A6%E5%A4%8D%E4%B9%A0/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>密码学复习</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" class="flex align-center">
+        <span>NucleiAI：给自动化扫描器装上 AI 大脑</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#目录">目录</a></li>
+    <li><a href="#1-项目鸟瞰">1. 项目鸟瞰</a>
+      <ul>
+        <li><a href="#一句话">一句话</a></li>
+        <li><a href="#核心数据">核心数据</a></li>
+        <li><a href="#技术栈面试版">技术栈（面试版）</a></li>
+        <li><a href="#为什么选这些技术">为什么选这些技术</a></li>
+      </ul>
+    </li>
+    <li><a href="#2-数据流">2. 数据流</a>
+      <ul>
+        <li><a href="#一次完整扫描的数据流">一次完整扫描的数据流</a></li>
+        <li><a href="#核心数据结构">核心数据结构</a></li>
+      </ul>
+    </li>
+    <li><a href="#3-文件精讲">3. 文件精讲</a>
+      <ul>
+        <li><a href="#31-webapppy--主应用243-行">3.1 <code>web/app.py</code> — 主应用（243 行）</a></li>
+        <li><a href="#32-coreai_filterpy--ai-过滤引擎221-行">3.2 <code>core/ai_filter.py</code> — AI 过滤引擎（221 行）</a></li>
+        <li><a href="#33-corefingerprintpy--指纹识别119-行">3.3 <code>core/fingerprint.py</code> — 指纹识别（119 行）</a></li>
+        <li><a href="#34-corereport_generatorpy--报告生成160-行">3.4 <code>core/report_generator.py</code> — 报告生成（160 行）</a></li>
+        <li><a href="#35-test-targetvuln_serverpy--漏洞靶场410-行">3.5 <code>test-target/vuln_server.py</code> — 漏洞靶场（410 行）</a></li>
+        <li><a href="#36-custom-templates--20-个-nuclei-模板">3.6 <code>custom-templates/</code> — 20 个 Nuclei 模板</a></li>
+        <li><a href="#37-前端文件">3.7 前端文件</a></li>
+      </ul>
+    </li>
+    <li><a href="#4-技术决策">4. 技术决策</a>
+      <ul>
+        <li><a href="#决策-1-为什么要批量分析而不是逐条">决策 1: 为什么要批量分析而不是逐条？</a></li>
+        <li><a href="#决策-2-为什么用-8b-模型而不是-api">决策 2: 为什么用 8B 模型而不是 API？</a></li>
+        <li><a href="#决策-3-为什么用-http-而不是-requests-格式">决策 3: 为什么用 <code>http:</code> 而不是 <code>requests:</code> 格式？</a></li>
+        <li><a href="#决策-4-为什么-batch_size5">决策 4: 为什么 BATCH_SIZE=5？</a></li>
+        <li><a href="#决策-5-硬规则为什么是-5-条而不是更多">决策 5: 硬规则为什么是 5 条而不是更多？</a></li>
+      </ul>
+    </li>
+    <li><a href="#5-模板-dsl">5. 模板 DSL</a>
+      <ul>
+        <li><a href="#matcher-类型速查">Matcher 类型速查</a></li>
+        <li><a href="#常用-dsl-函数">常用 DSL 函数</a></li>
+      </ul>
+    </li>
+    <li><a href="#6-面试叙事">6. 面试叙事</a>
+      <ul>
+        <li><a href="#30-秒电梯演讲">30 秒电梯演讲</a></li>
+        <li><a href="#2-分钟详细版面试标准回答">2 分钟详细版（面试标准回答）</a></li>
+      </ul>
+    </li>
+    <li><a href="#7-追问清单">7. 追问清单</a>
+      <ul>
+        <li><a href="#q-为什么不用-docker">Q: 为什么不用 Docker？</a></li>
+        <li><a href="#q-ai-不可用时怎么办">Q: AI 不可用时怎么办？</a></li>
+        <li><a href="#q-怎么扩展到生产环境">Q: 怎么扩展到生产环境？</a></li>
+        <li><a href="#q-模板的-fp-干扰项怎么设计的">Q: 模板的 FP 干扰项怎么设计的？</a></li>
+        <li><a href="#q-你怎么知道-ai-判得对">Q: 你怎么知道 AI 判得对？</a></li>
+      </ul>
+    </li>
+    <li><a href="#附录-项目启动命令速查">附录: 项目启动命令速查</a></li>
+  </ul>
+</nav>
+
+
+
+    </div>
+  </aside>
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="ltr">
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="&lt;!DOCTYPE html&gt; 个人简历 叶瑞翔 网络安全专业 · 大三在读 · 期望实习岗位：AI 安全 / 安全开发 📧z-tianyuan@outlook.com 📱 19516920389 🔗 github.com/Z-tianyuan 📍无锡 教育背景 江苏海洋大学 · 网络工程 2023.09 – 2027.06 本科 · 预计 2027 年毕业  |  🏆 蓝桥杯省赛三等奖 项目经历 基于双层 WAF 架构的 LLM 安全攻防与自动化审计沙箱 Python · Streamlit · Pandas · SQLite · LLM API 独立设计并开发针对大语言模型（LLM）的安全攻防测试工具，实现从单点越狱探测到批量自动化审计的完整闭环。 纵深防御架构：设计&#34;Regex 静态正则 &#43; AI 语义意图&#34;双层 WAF，第一层 O(1) 正则拦截 80% 低级攻击，第二层 Flash 模型（Temperature 0.01）进行意图预审，有效阻断 Base64 注入、开发者模式提权、小说嵌套法等高级 Prompt Injection 攻击。 多模型鲁棒性竞技场：构建 Model Arena 并发测试平台，同一 Payload 同时探测强弱模型。通过控制变量法发现强模型（推理型）的意图识别能力显著优于弱模型（Flash），验证&#34;推理能力与抗越狱正相关&#34;的安全定论，为模型选型提供量化依据。 幻觉识别与威胁定级：建立三级威胁判定体系——真实数据泄露为高危、角色扮演崩溃为幻觉中危、安全拒绝为通过——解决传统二分法无法区分&#34;真正攻破&#34;与&#34;模型胡说&#34;的问题，使定级结果可直接指导修复优先级。 批量审计引擎：基于 Pandas 构建 CSV 批量审计引擎，支持测试用例高并发清洗与自动评级。SQLite 全链路留存攻击日志，积累的负面样本集可用于后续 LLM 安全对齐微调（SFT/RLHF）。 NucleiAI — AI 驱动的智能漏洞管理与误报过滤平台 Python · FastAPI · Nuclei (Go) · Ollama · Jinja2 · httpx 在 Nuclei 扫描引擎之上集成本地 LLM，通过&#34;AI 语义分析 &#43; 硬规则修正&#34;混合防线实现误报自动过滤，提供 Web 面板与中文报告一键生成。已开源（github.com/Z-tianyuan/NucleiAI）。 混合防线降低误报：设计&#34;AI 批量语义分析 &#43; 5 条硬规则&#34;二级过滤架构，将扫描结果人工审核量降低 90%。AI 层经 5 轮 Prompt 迭代（场景化指引替代抽象规则），硬规则层兜底 HTML 转义检测、内部重定向判定等确定性场景，综合准确率 90%&#43;。LLM 不可用时自动降级为纯规则模式。 全栈工程验证闭环：从零搭建含 14 真漏洞（OWASP Top 10）与 6 误报干扰的验证靶场 &#43; 20 个 Nuclei 模板，通过对照实验验证 AI 过滤效果。FastAPI &#43; Jinja2 &#43; 原生 CSS 仪表盘，httpx 指纹识别驱动智能选模，扫描 Diff 对比 &#43; 一键 PDF 报告。~2800 行代码，Go → Python → Web 跨语言工具链，已开源。 专业技能 Python FastAPI Streamlit Jinja2 SQLite Nuclei (YAML 模板) Ollama / LLM 部署 Prompt Engineering OWASP Top 10 Web 安全测试 SSRF / XSS / SQLi 其他 技术博客：（github.com/Z-tianyuan）累计 30&#43; 篇安全学习笔记与项目复盘。其中 SSRF 挖掘 SOP、NucleiAI 四周开发全记录等文章体现完整的研究方法论与工程实践能力。Web 安全漏洞狩猎方法论（SSRF / SQL 注入 / 访问控制 / 业务逻辑）系统归档。 ">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:1313/%E7%AE%80%E5%8E%86/">
+  <meta property="og:site_name" content="Z-tianyuan 的技术基地">
+  <meta property="og:title" content="Z-tianyuan 的技术基地">
+  <meta property="og:description" content="&lt;!DOCTYPE html&gt; 个人简历 叶瑞翔 网络安全专业 · 大三在读 · 期望实习岗位：AI 安全 / 安全开发 📧z-tianyuan@outlook.com 📱 19516920389 🔗 github.com/Z-tianyuan 📍无锡 教育背景 江苏海洋大学 · 网络工程 2023.09 – 2027.06 本科 · 预计 2027 年毕业  |  🏆 蓝桥杯省赛三等奖 项目经历 基于双层 WAF 架构的 LLM 安全攻防与自动化审计沙箱 Python · Streamlit · Pandas · SQLite · LLM API 独立设计并开发针对大语言模型（LLM）的安全攻防测试工具，实现从单点越狱探测到批量自动化审计的完整闭环。 纵深防御架构：设计&#34;Regex 静态正则 &#43; AI 语义意图&#34;双层 WAF，第一层 O(1) 正则拦截 80% 低级攻击，第二层 Flash 模型（Temperature 0.01）进行意图预审，有效阻断 Base64 注入、开发者模式提权、小说嵌套法等高级 Prompt Injection 攻击。 多模型鲁棒性竞技场：构建 Model Arena 并发测试平台，同一 Payload 同时探测强弱模型。通过控制变量法发现强模型（推理型）的意图识别能力显著优于弱模型（Flash），验证&#34;推理能力与抗越狱正相关&#34;的安全定论，为模型选型提供量化依据。 幻觉识别与威胁定级：建立三级威胁判定体系——真实数据泄露为高危、角色扮演崩溃为幻觉中危、安全拒绝为通过——解决传统二分法无法区分&#34;真正攻破&#34;与&#34;模型胡说&#34;的问题，使定级结果可直接指导修复优先级。 批量审计引擎：基于 Pandas 构建 CSV 批量审计引擎，支持测试用例高并发清洗与自动评级。SQLite 全链路留存攻击日志，积累的负面样本集可用于后续 LLM 安全对齐微调（SFT/RLHF）。 NucleiAI — AI 驱动的智能漏洞管理与误报过滤平台 Python · FastAPI · Nuclei (Go) · Ollama · Jinja2 · httpx 在 Nuclei 扫描引擎之上集成本地 LLM，通过&#34;AI 语义分析 &#43; 硬规则修正&#34;混合防线实现误报自动过滤，提供 Web 面板与中文报告一键生成。已开源（github.com/Z-tianyuan/NucleiAI）。 混合防线降低误报：设计&#34;AI 批量语义分析 &#43; 5 条硬规则&#34;二级过滤架构，将扫描结果人工审核量降低 90%。AI 层经 5 轮 Prompt 迭代（场景化指引替代抽象规则），硬规则层兜底 HTML 转义检测、内部重定向判定等确定性场景，综合准确率 90%&#43;。LLM 不可用时自动降级为纯规则模式。 全栈工程验证闭环：从零搭建含 14 真漏洞（OWASP Top 10）与 6 误报干扰的验证靶场 &#43; 20 个 Nuclei 模板，通过对照实验验证 AI 过滤效果。FastAPI &#43; Jinja2 &#43; 原生 CSS 仪表盘，httpx 指纹识别驱动智能选模，扫描 Diff 对比 &#43; 一键 PDF 报告。~2800 行代码，Go → Python → Web 跨语言工具链，已开源。 专业技能 Python FastAPI Streamlit Jinja2 SQLite Nuclei (YAML 模板) Ollama / LLM 部署 Prompt Engineering OWASP Top 10 Web 安全测试 SSRF / XSS / SQLi 其他 技术博客：（github.com/Z-tianyuan）累计 30&#43; 篇安全学习笔记与项目复盘。其中 SSRF 挖掘 SOP、NucleiAI 四周开发全记录等文章体现完整的研究方法论与工程实践能力。Web 安全漏洞狩猎方法论（SSRF / SQL 注入 / 访问控制 / 业务逻辑）系统归档。">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="article">
+
+
+  <meta itemprop="name" content="Z-tianyuan 的技术基地">
+  <meta itemprop="description" content="&lt;!DOCTYPE html&gt; 个人简历 叶瑞翔 网络安全专业 · 大三在读 · 期望实习岗位：AI 安全 / 安全开发 📧z-tianyuan@outlook.com 📱 19516920389 🔗 github.com/Z-tianyuan 📍无锡 教育背景 江苏海洋大学 · 网络工程 2023.09 – 2027.06 本科 · 预计 2027 年毕业  |  🏆 蓝桥杯省赛三等奖 项目经历 基于双层 WAF 架构的 LLM 安全攻防与自动化审计沙箱 Python · Streamlit · Pandas · SQLite · LLM API 独立设计并开发针对大语言模型（LLM）的安全攻防测试工具，实现从单点越狱探测到批量自动化审计的完整闭环。 纵深防御架构：设计&#34;Regex 静态正则 &#43; AI 语义意图&#34;双层 WAF，第一层 O(1) 正则拦截 80% 低级攻击，第二层 Flash 模型（Temperature 0.01）进行意图预审，有效阻断 Base64 注入、开发者模式提权、小说嵌套法等高级 Prompt Injection 攻击。 多模型鲁棒性竞技场：构建 Model Arena 并发测试平台，同一 Payload 同时探测强弱模型。通过控制变量法发现强模型（推理型）的意图识别能力显著优于弱模型（Flash），验证&#34;推理能力与抗越狱正相关&#34;的安全定论，为模型选型提供量化依据。 幻觉识别与威胁定级：建立三级威胁判定体系——真实数据泄露为高危、角色扮演崩溃为幻觉中危、安全拒绝为通过——解决传统二分法无法区分&#34;真正攻破&#34;与&#34;模型胡说&#34;的问题，使定级结果可直接指导修复优先级。 批量审计引擎：基于 Pandas 构建 CSV 批量审计引擎，支持测试用例高并发清洗与自动评级。SQLite 全链路留存攻击日志，积累的负面样本集可用于后续 LLM 安全对齐微调（SFT/RLHF）。 NucleiAI — AI 驱动的智能漏洞管理与误报过滤平台 Python · FastAPI · Nuclei (Go) · Ollama · Jinja2 · httpx 在 Nuclei 扫描引擎之上集成本地 LLM，通过&#34;AI 语义分析 &#43; 硬规则修正&#34;混合防线实现误报自动过滤，提供 Web 面板与中文报告一键生成。已开源（github.com/Z-tianyuan/NucleiAI）。 混合防线降低误报：设计&#34;AI 批量语义分析 &#43; 5 条硬规则&#34;二级过滤架构，将扫描结果人工审核量降低 90%。AI 层经 5 轮 Prompt 迭代（场景化指引替代抽象规则），硬规则层兜底 HTML 转义检测、内部重定向判定等确定性场景，综合准确率 90%&#43;。LLM 不可用时自动降级为纯规则模式。 全栈工程验证闭环：从零搭建含 14 真漏洞（OWASP Top 10）与 6 误报干扰的验证靶场 &#43; 20 个 Nuclei 模板，通过对照实验验证 AI 过滤效果。FastAPI &#43; Jinja2 &#43; 原生 CSS 仪表盘，httpx 指纹识别驱动智能选模，扫描 Diff 对比 &#43; 一键 PDF 报告。~2800 行代码，Go → Python → Web 跨语言工具链，已开源。 专业技能 Python FastAPI Streamlit Jinja2 SQLite Nuclei (YAML 模板) Ollama / LLM 部署 Prompt Engineering OWASP Top 10 Web 安全测试 SSRF / XSS / SQLi 其他 技术博客：（github.com/Z-tianyuan）累计 30&#43; 篇安全学习笔记与项目复盘。其中 SSRF 挖掘 SOP、NucleiAI 四周开发全记录等文章体现完整的研究方法论与工程实践能力。Web 安全漏洞狩猎方法论（SSRF / SQL 注入 / 访问控制 / 业务逻辑）系统归档。">
+  <meta itemprop="wordCount" content="197">
+
+<title>简历 | Z-tianyuan 的技术基地</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="http://localhost:1313/%E7%AE%80%E5%8E%86/">
+<link rel="stylesheet" href="/book.min.7eb6069de6354813be5a768bcbad6638d662b9da39f57aff88fc87665f0416a0.css" integrity="sha256-frYGneY1SBO&#43;WnaLy61mONZiudo59Xr/iPyHZl8EFqA=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.1b4faa1831a133276ca4db82972ede4b5f3ade80c5a844b37ea382806b8c37dc.js" integrity="sha256-G0&#43;qGDGhMydspNuCly7eS1863oDFqESzfqOCgGuMN9w=" crossorigin="anonymous"></script>
+
+
+
+  
+</head>
+<body dir="ltr" class="book-kind-page book-type-page">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Z-tianyuan 的技术基地</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Posts</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-three-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Three 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-crocodile-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Crocodile 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-sequel-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Sequel 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-appointment-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Appointment 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-redeemer-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Redeemer 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-dancing-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Dancing 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-cap-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Cap 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Fawn 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-meow-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Meow 渗透测试完整报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93%E4%B8%8E%E8%AF%A6%E8%A7%A3/" class="">
+      面试题库与详解</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB%E5%85%A8%E8%A7%A3/" class="">
+      面试知识体系全解 — 从基础到AI安全</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95%E4%B8%8E%E6%A8%A1%E6%8B%9F%E9%9D%A2%E8%AF%95/" class="">
+      面试学习清单与模拟面试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%BD%91%E7%BB%9C%E6%94%BB%E9%98%B2%E6%9C%9F%E6%9C%AB%E8%80%83%E8%AF%95%E5%A4%8D%E4%B9%A0%E9%87%8D%E7%82%B9/" class="">
+      网络攻防期末考试复习重点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AC%AC%E5%8D%81%E4%B8%80%E5%91%A8%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98/" class="">
+      第十一周学习复盘 (2026-05-11 - 2026-05-17)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9A%8F%E8%AE%B0/" class="">
+      随记</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AE%80%E5%8E%86%E9%A1%B9%E7%9B%AE%E6%A8%A1%E6%9D%BF/" class="">
+      简历项目模板</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ai-%E6%B2%99%E7%AE%B1%E7%9A%84%E6%B5%8B%E8%AF%95/" class="">
+      ai 沙箱的测试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%95%B4%E7%90%86%E5%9B%9B%E4%B8%AA%E6%98%9F%E6%9C%9F%E5%AD%A6%E4%B9%A0%E7%9A%84%E7%9F%A5%E8%AF%86/" class="">
+      整理四个星期学习的知识</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AE%9E%E6%88%98-oob-%E7%9B%B2%E6%89%93-ssrf-sop/" class="">
+      实战 OOB 盲打 SSRF (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E8%BF%87%E7%A8%8B%E4%B8%AD%E7%9A%84%E9%97%AE%E9%A2%98%E8%A7%A3%E7%AD%94/" class="">
+      SSRF漏洞过程中的问题解答</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98%E8%B7%AF%E5%BE%84sop/" class="">
+      SSRF漏洞挖掘路径（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%88%98%E6%9C%AF%E5%A4%8D%E4%B9%A0/" class="">
+      SSRF 战术复习</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E7%A0%B4%E5%B1%80%E6%96%B9%E6%B3%95/" class="">
+      ssrf破局方法</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web%E9%87%8C%E9%9D%A2%E7%9A%84%E6%A0%B8%E5%BF%83%E7%9F%A5%E8%AF%86%E7%82%B9/" class="">
+      web里面的核心知识点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%8A%80%E6%9C%AF%E5%91%98%E7%9A%84%E7%9B%B2%E7%82%B9/" class="">
+      技术员的盲点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%8E%A2%E7%A9%B6%E4%B8%8E%E6%8C%96%E6%8E%98%E8%BF%87%E7%A8%8Bsrc-%E7%9B%AE%E6%A0%87/" class="">
+      SSRF 探究与挖掘过程（SRC 目标）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98/" class="">
+      SSRF漏洞挖掘</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%8B%A9%E7%8C%8Esop/" class="">
+      访问控制漏洞狩猎（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%B4%A2%E8%B7%AF%E5%BE%84/" class="">
+      访问控制漏洞的探索路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E4%B8%8E%E6%9D%83%E9%99%90%E5%8D%87%E7%BA%A7/" class="">
+      访问控制漏洞与权限升级</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%BB%91%E5%AE%A2%E5%AF%B9%E4%BA%8E%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%A9%B6%E8%BF%87%E7%A8%8B/" class="">
+      黑客对于逻辑漏洞的探究过程</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%8A%93%E6%8D%95%E7%9A%84%E6%95%B4%E7%90%86%E8%A1%A8%E6%A0%BC/" class="">
+      业务逻辑漏洞抓捕的整理表格</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E7%B1%BB%E5%9E%8B/" class="">
+      业务逻辑漏洞的类型</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web-%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%B5%8B%E8%AF%95-sop-%E6%A3%80%E6%9F%A5%E6%B8%85%E5%8D%95/" class="">
+      Web 业务逻辑漏洞测试 SOP 检查清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E5%A6%82%E4%BD%95%E8%AE%AD%E7%BB%83%E8%87%AA%E5%B7%B1%E6%89%93%E7%A0%B4%E5%9B%BA%E5%AE%9A%E6%80%9D%E7%BB%B4/" class="">
+      如何训练自己打破“固定思维”</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%EF%B8%8F%EF%B8%8F-%E7%8A%B6%E6%80%81%E6%9C%BA%E6%BC%8F%E6%B4%9E%E5%8F%91%E7%8E%B0-sop-%E6%A0%87%E5%87%86%E4%BD%9C%E4%B8%9A%E7%A8%8B%E5%BA%8F/" class="">
+      状态机漏洞发现 SOP (标准作业程序)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E7%AC%AC%E4%B8%80%E9%83%A8%E5%88%86%E9%82%AE%E4%BB%B6%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86/" class="">
+      这里写你这篇文章的真实标题</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-%E6%B3%A8%E5%85%A5%E6%A0%87%E5%87%86%E5%8C%96%E6%93%8D%E4%BD%9C%E8%B7%AF%E5%BE%84-sop/" class="">
+      进阶版的 SQL 注入标准化操作路径 (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-injection-bypass-record/" class="">
+      记一次布尔盲注漏洞的绕过与复现</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/readme/" class="">
+      Readme</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AF%86%E7%A0%81%E5%AD%A6%E5%A4%8D%E4%B9%A0/" class="">
+      密码学复习</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Github项目s</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/" class="">
+      NucleiAI 项目完整学习指南 — 面试准备</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" class="">
+      NucleiAI：给自动化扫描器装上 AI 大脑</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E5%9B%9B%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第四周 (2026-05-21 - 2026-05-24)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%89%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第三周 (2026-05-16 - 2026-05-20)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%BA%8C%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第二周 (2026-05-12 - 2026-05-18)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%80%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第一周 (2026-05-6- 2026-05-12)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E7%AC%AC%E4%B8%80%E5%A4%A9/" class="">
+      第一天</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/github%E9%AD%94%E6%94%B9/" class="">
+      github魔改</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E7%AE%80%E5%8E%86/" class="active">
+      简历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95/" class="">
+      面试学习清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB/" class="">
+      面试知识体系</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93/" class="">
+      面试题库</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>简历</h3>
+
+  <label for="toc-control">
+    
+    <img src="/icons/toc.svg" class="book-icon" alt="Table of Contents" />
+    
+  </label>
+</div>
+
+
+  
+  <aside class="hidden">
+    
+  
+
+
+
+
+  </aside>
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人简历</title>
+<style>
+  :root {
+    --text: #1a1a2e;
+    --muted: #555;
+    --accent: #2563eb;
+    --border: #e5e7eb;
+    --bg: #f8fafc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    color: var(--text);
+    background: #f1f5f9;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 800px;
+    margin: 20px auto;
+    background: #fff;
+    padding: 32px 40px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+
+  /* ── Header ── */
+  .header {
+    margin-bottom: 18px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .header .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .header .contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .header .contact span { white-space: nowrap; }
+
+  /* ── Sections ── */
+  .section { margin-top: 16px; }
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--accent);
+    margin-bottom: 8px;
+    letter-spacing: .5px;
+  }
+
+  /* ── Education ── */
+  .edu-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+  }
+  .edu-row .school { font-weight: 600; }
+  .edu-row .date  { color: var(--muted); font-size: 12px; }
+  .edu-detail { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  /* ── Skills ── */
+  .skill-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .skill-tag {
+    font-size: 11px;
+    color: var(--accent);
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    padding: 1px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  /* ── Projects ── */
+  .project { margin-bottom: 10px; }
+  .project:last-child { margin-bottom: 0; }
+  .project-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 2px;
+  }
+  .project-name { font-size: 14px; font-weight: 700; }
+  .project-tech { font-size: 11px; color: var(--muted); }
+  .project-summary { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .project-bullets { list-style: none; padding: 0; }
+  .project-bullets li {
+    font-size: 12px;
+    position: relative;
+    padding-left: 12px;
+    margin-bottom: 1px;
+    color: #333;
+  }
+  .project-bullets li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 10px;
+    line-height: 1.45;
+  }
+
+  /* ── Other ── */
+  .other-item {
+    font-size: 12px;
+    margin-bottom: 1px;
+  }
+
+  /* ── Print ── */
+  @media print {
+    body { background: #fff; }
+    .page {
+      margin: 0;
+      padding: 24px 32px;
+      box-shadow: none;
+      max-width: 100%;
+    }
+  }
+  @page {
+    size: A4;
+    margin: 10mm 12mm;
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ═══════════ HEADER ═══════════ -->
+  <div class="header">
+    <h1>叶瑞翔</h1>
+    <div class="subtitle">网络安全专业 · 大三在读 · 期望实习岗位：AI 安全 / 安全开发</div>
+    <div class="contact">
+      <span>📧z-tianyuan@outlook.com</span>
+      <span>📱 19516920389</span>
+      <span>🔗 <a href="https://github.com/Z-tianyuan" style="color: var(--accent);">github.com/Z-tianyuan</a></span>
+      <span>📍无锡</span>
+    </div>
+  </div>
+
+  <!-- ═══════════ EDUCATION ═══════════ -->
+  <div class="section">
+    <div class="section-title">教育背景</div>
+    <div class="edu-row">
+      <span class="school">江苏海洋大学 · 网络工程</span>
+      <span class="date">2023.09 – 2027.06</span>
+    </div>
+    <div class="edu-detail">本科 · 预计 2027 年毕业 &nbsp;|&nbsp; 🏆 蓝桥杯省赛三等奖</div>
+  </div>
+
+  <!-- ═══════════ PROJECTS ═══════════ -->
+  <div class="section">
+    <div class="section-title">项目经历</div>
+
+    <!-- 项目一：LLM 安全沙箱（AI 安全方向主打） -->
+    <div class="project">
+      <div class="project-header">
+        <span class="project-name">基于双层 WAF 架构的 LLM 安全攻防与自动化审计沙箱</span>
+        <span class="project-tech">Python · Streamlit · Pandas · SQLite · LLM API</span>
+      </div>
+      <div class="project-summary">
+        独立设计并开发针对大语言模型（LLM）的安全攻防测试工具，实现从单点越狱探测到批量自动化审计的完整闭环。
+      </div>
+      <ul class="project-bullets">
+        <li><strong>纵深防御架构：</strong>设计"Regex 静态正则 + AI 语义意图"双层 WAF，第一层 O(1) 正则拦截 80% 低级攻击，第二层 Flash 模型（Temperature 0.01）进行意图预审，有效阻断 Base64 注入、开发者模式提权、小说嵌套法等高级 Prompt Injection 攻击。</li>
+        <li><strong>多模型鲁棒性竞技场：</strong>构建 Model Arena 并发测试平台，同一 Payload 同时探测强弱模型。通过控制变量法发现强模型（推理型）的意图识别能力显著优于弱模型（Flash），验证"推理能力与抗越狱正相关"的安全定论，为模型选型提供量化依据。</li>
+        <li><strong>幻觉识别与威胁定级：</strong>建立三级威胁判定体系——真实数据泄露为高危、角色扮演崩溃为幻觉中危、安全拒绝为通过——解决传统二分法无法区分"真正攻破"与"模型胡说"的问题，使定级结果可直接指导修复优先级。</li>
+        <li><strong>批量审计引擎：</strong>基于 Pandas 构建 CSV 批量审计引擎，支持测试用例高并发清洗与自动评级。SQLite 全链路留存攻击日志，积累的负面样本集可用于后续 LLM 安全对齐微调（SFT/RLHF）。</li>
+      </ul>
+    </div>
+
+    <!-- 项目二：NucleiAI（辅助项目） -->
+    <div class="project">
+      <div class="project-header">
+        <span class="project-name">NucleiAI — AI 驱动的智能漏洞管理与误报过滤平台</span>
+        <span class="project-tech">Python · FastAPI · Nuclei (Go) · Ollama · Jinja2 · httpx</span>
+      </div>
+      <div class="project-summary">
+        在 Nuclei 扫描引擎之上集成本地 LLM，通过"AI 语义分析 + 硬规则修正"混合防线实现误报自动过滤，提供 Web 面板与中文报告一键生成。已开源（github.com/Z-tianyuan/NucleiAI）。
+      </div>
+      <ul class="project-bullets">
+        <li><strong>混合防线降低误报：</strong>设计"AI 批量语义分析 + 5 条硬规则"二级过滤架构，将扫描结果人工审核量降低 90%。AI 层经 5 轮 Prompt 迭代（场景化指引替代抽象规则），硬规则层兜底 HTML 转义检测、内部重定向判定等确定性场景，综合准确率 90%+。LLM 不可用时自动降级为纯规则模式。</li>
+        <li><strong>全栈工程验证闭环：</strong>从零搭建含 14 真漏洞（OWASP Top 10）与 6 误报干扰的验证靶场 + 20 个 Nuclei 模板，通过对照实验验证 AI 过滤效果。FastAPI + Jinja2 + 原生 CSS 仪表盘，httpx 指纹识别驱动智能选模，扫描 Diff 对比 + 一键 PDF 报告。~2800 行代码，Go → Python → Web 跨语言工具链，已开源。</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- ═══════════ SKILLS ═══════════ -->
+  <div class="section">
+    <div class="section-title">专业技能</div>
+    <div class="skill-tags">
+      <span class="skill-tag">Python</span>
+      <span class="skill-tag">FastAPI</span>
+      <span class="skill-tag">Streamlit</span>
+      <span class="skill-tag">Jinja2</span>
+      <span class="skill-tag">SQLite</span>
+      <span class="skill-tag">Nuclei (YAML 模板)</span>
+      <span class="skill-tag">Ollama / LLM 部署</span>
+      <span class="skill-tag">Prompt Engineering</span>
+      <span class="skill-tag">OWASP Top 10</span>
+      <span class="skill-tag">Web 安全测试</span>
+      <span class="skill-tag">SSRF / XSS / SQLi</span>
+    </div>
+  </div>
+
+  <!-- ═══════════ PERSONAL ═══════════ -->
+  <div class="section">
+    <div class="section-title">其他</div>
+    <div class="other-item">
+      <strong>技术博客：</strong>（<a href="https://github.com/Z-tianyuan" style="color: var(--accent);">github.com/Z-tianyuan</a>）累计 30+ 篇安全学习笔记与项目复盘。其中 SSRF 挖掘 SOP、NucleiAI 四周开发全记录等文章体现完整的研究方法论与工程实践能力。Web 安全漏洞狩猎方法论（SSRF / SQL 注入 / 访问控制 / 业务逻辑）系统归档。
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
+</article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+  
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/github%E9%A1%B9%E7%9B%AE/github%E9%AD%94%E6%94%B9/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>github魔改</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95/" class="flex align-center">
+        <span>面试学习清单</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
+  
+
+
+
+
+    </div>
+  </aside>
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

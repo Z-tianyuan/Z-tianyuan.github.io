@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="ltr">
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="HTB Starting Point - Fawn 渗透测试报告#一、靶机信息#项目 内容 平台 Hack The Box (HTB) 分类 Starting Point / Tier 0 机器名 Fawn 目标 IP 10.129.136.100 难度 入门级 二、渗透测试完整流程#阶段 1：信息收集（端口扫描）#nmap -sV -T4 -Pn 10.129.136.100扫描结果：
+PORT STATE SERVICE VERSION 21/tcp open tcpwrapped关键发现： 目标开放 21 端口，即 FTP 服务。“tcpwrapped” 说明 nmap 无法识读版本号，但端口号本身就是最强指纹——21 = FTP。
+阶段 2：漏洞分析#FTP（文件传输协议）常见攻击面：
+匿名登录 — anonymous 账户无需密码直接登录（最可能） 弱密码爆破 — 使用 hydra 对常见用户名/密码字典进行尝试 FTP 版本 CVE — 特定版本存在远程代码执行漏洞（如 vsftpd 2.3.4 后门） 敏感文件泄露 — 登录后可读取的配置文件、数据库备份等 入门靶机大概率是匿名登录。
+">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:1313/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/">
+  <meta property="og:site_name" content="Z-tianyuan 的技术基地">
+  <meta property="og:title" content="HTB Starting Point - Fawn 渗透测试报告">
+  <meta property="og:description" content="HTB Starting Point - Fawn 渗透测试报告#一、靶机信息#项目 内容 平台 Hack The Box (HTB) 分类 Starting Point / Tier 0 机器名 Fawn 目标 IP 10.129.136.100 难度 入门级 二、渗透测试完整流程#阶段 1：信息收集（端口扫描）#nmap -sV -T4 -Pn 10.129.136.100扫描结果：
+PORT STATE SERVICE VERSION 21/tcp open tcpwrapped关键发现： 目标开放 21 端口，即 FTP 服务。“tcpwrapped” 说明 nmap 无法识读版本号，但端口号本身就是最强指纹——21 = FTP。
+阶段 2：漏洞分析#FTP（文件传输协议）常见攻击面：
+匿名登录 — anonymous 账户无需密码直接登录（最可能） 弱密码爆破 — 使用 hydra 对常见用户名/密码字典进行尝试 FTP 版本 CVE — 特定版本存在远程代码执行漏洞（如 vsftpd 2.3.4 后门） 敏感文件泄露 — 登录后可读取的配置文件、数据库备份等 入门靶机大概率是匿名登录。">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-07-10T14:40:00+08:00">
+    <meta property="article:modified_time" content="2026-07-10T14:40:00+08:00">
+    <meta property="article:tag" content="HTB">
+    <meta property="article:tag" content="Starting Point">
+    <meta property="article:tag" content="FTP">
+    <meta property="article:tag" content="匿名登录">
+    <meta property="article:tag" content="Nmap">
+
+
+  <meta itemprop="name" content="HTB Starting Point - Fawn 渗透测试报告">
+  <meta itemprop="description" content="HTB Starting Point - Fawn 渗透测试报告#一、靶机信息#项目 内容 平台 Hack The Box (HTB) 分类 Starting Point / Tier 0 机器名 Fawn 目标 IP 10.129.136.100 难度 入门级 二、渗透测试完整流程#阶段 1：信息收集（端口扫描）#nmap -sV -T4 -Pn 10.129.136.100扫描结果：
+PORT STATE SERVICE VERSION 21/tcp open tcpwrapped关键发现： 目标开放 21 端口，即 FTP 服务。“tcpwrapped” 说明 nmap 无法识读版本号，但端口号本身就是最强指纹——21 = FTP。
+阶段 2：漏洞分析#FTP（文件传输协议）常见攻击面：
+匿名登录 — anonymous 账户无需密码直接登录（最可能） 弱密码爆破 — 使用 hydra 对常见用户名/密码字典进行尝试 FTP 版本 CVE — 特定版本存在远程代码执行漏洞（如 vsftpd 2.3.4 后门） 敏感文件泄露 — 登录后可读取的配置文件、数据库备份等 入门靶机大概率是匿名登录。">
+  <meta itemprop="datePublished" content="2026-07-10T14:40:00+08:00">
+  <meta itemprop="dateModified" content="2026-07-10T14:40:00+08:00">
+  <meta itemprop="wordCount" content="286">
+  <meta itemprop="keywords" content="HTB,Starting Point,FTP,匿名登录,Nmap">
+
+<title>HTB Starting Point - Fawn 渗透测试报告 | Z-tianyuan 的技术基地</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="http://localhost:1313/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/">
+<link rel="stylesheet" href="/book.min.7eb6069de6354813be5a768bcbad6638d662b9da39f57aff88fc87665f0416a0.css" integrity="sha256-frYGneY1SBO&#43;WnaLy61mONZiudo59Xr/iPyHZl8EFqA=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.1b4faa1831a133276ca4db82972ede4b5f3ade80c5a844b37ea382806b8c37dc.js" integrity="sha256-G0&#43;qGDGhMydspNuCly7eS1863oDFqESzfqOCgGuMN9w=" crossorigin="anonymous"></script>
+
+
+
+  
+</head>
+<body dir="ltr" class="book-kind-page book-type-posts">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Z-tianyuan 的技术基地</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Posts</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-three-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Three 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-crocodile-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Crocodile 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-sequel-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Sequel 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-appointment-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Appointment 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-redeemer-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Redeemer 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-dancing-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Dancing 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-cap-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Cap 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="active">
+      HTB Starting Point - Fawn 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-meow-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Meow 渗透测试完整报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93%E4%B8%8E%E8%AF%A6%E8%A7%A3/" class="">
+      面试题库与详解</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB%E5%85%A8%E8%A7%A3/" class="">
+      面试知识体系全解 — 从基础到AI安全</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95%E4%B8%8E%E6%A8%A1%E6%8B%9F%E9%9D%A2%E8%AF%95/" class="">
+      面试学习清单与模拟面试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%BD%91%E7%BB%9C%E6%94%BB%E9%98%B2%E6%9C%9F%E6%9C%AB%E8%80%83%E8%AF%95%E5%A4%8D%E4%B9%A0%E9%87%8D%E7%82%B9/" class="">
+      网络攻防期末考试复习重点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AC%AC%E5%8D%81%E4%B8%80%E5%91%A8%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98/" class="">
+      第十一周学习复盘 (2026-05-11 - 2026-05-17)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9A%8F%E8%AE%B0/" class="">
+      随记</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AE%80%E5%8E%86%E9%A1%B9%E7%9B%AE%E6%A8%A1%E6%9D%BF/" class="">
+      简历项目模板</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ai-%E6%B2%99%E7%AE%B1%E7%9A%84%E6%B5%8B%E8%AF%95/" class="">
+      ai 沙箱的测试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%95%B4%E7%90%86%E5%9B%9B%E4%B8%AA%E6%98%9F%E6%9C%9F%E5%AD%A6%E4%B9%A0%E7%9A%84%E7%9F%A5%E8%AF%86/" class="">
+      整理四个星期学习的知识</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AE%9E%E6%88%98-oob-%E7%9B%B2%E6%89%93-ssrf-sop/" class="">
+      实战 OOB 盲打 SSRF (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E8%BF%87%E7%A8%8B%E4%B8%AD%E7%9A%84%E9%97%AE%E9%A2%98%E8%A7%A3%E7%AD%94/" class="">
+      SSRF漏洞过程中的问题解答</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98%E8%B7%AF%E5%BE%84sop/" class="">
+      SSRF漏洞挖掘路径（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%88%98%E6%9C%AF%E5%A4%8D%E4%B9%A0/" class="">
+      SSRF 战术复习</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E7%A0%B4%E5%B1%80%E6%96%B9%E6%B3%95/" class="">
+      ssrf破局方法</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web%E9%87%8C%E9%9D%A2%E7%9A%84%E6%A0%B8%E5%BF%83%E7%9F%A5%E8%AF%86%E7%82%B9/" class="">
+      web里面的核心知识点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%8A%80%E6%9C%AF%E5%91%98%E7%9A%84%E7%9B%B2%E7%82%B9/" class="">
+      技术员的盲点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%8E%A2%E7%A9%B6%E4%B8%8E%E6%8C%96%E6%8E%98%E8%BF%87%E7%A8%8Bsrc-%E7%9B%AE%E6%A0%87/" class="">
+      SSRF 探究与挖掘过程（SRC 目标）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98/" class="">
+      SSRF漏洞挖掘</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%8B%A9%E7%8C%8Esop/" class="">
+      访问控制漏洞狩猎（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%B4%A2%E8%B7%AF%E5%BE%84/" class="">
+      访问控制漏洞的探索路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E4%B8%8E%E6%9D%83%E9%99%90%E5%8D%87%E7%BA%A7/" class="">
+      访问控制漏洞与权限升级</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%BB%91%E5%AE%A2%E5%AF%B9%E4%BA%8E%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%A9%B6%E8%BF%87%E7%A8%8B/" class="">
+      黑客对于逻辑漏洞的探究过程</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%8A%93%E6%8D%95%E7%9A%84%E6%95%B4%E7%90%86%E8%A1%A8%E6%A0%BC/" class="">
+      业务逻辑漏洞抓捕的整理表格</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E7%B1%BB%E5%9E%8B/" class="">
+      业务逻辑漏洞的类型</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web-%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%B5%8B%E8%AF%95-sop-%E6%A3%80%E6%9F%A5%E6%B8%85%E5%8D%95/" class="">
+      Web 业务逻辑漏洞测试 SOP 检查清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E5%A6%82%E4%BD%95%E8%AE%AD%E7%BB%83%E8%87%AA%E5%B7%B1%E6%89%93%E7%A0%B4%E5%9B%BA%E5%AE%9A%E6%80%9D%E7%BB%B4/" class="">
+      如何训练自己打破“固定思维”</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%EF%B8%8F%EF%B8%8F-%E7%8A%B6%E6%80%81%E6%9C%BA%E6%BC%8F%E6%B4%9E%E5%8F%91%E7%8E%B0-sop-%E6%A0%87%E5%87%86%E4%BD%9C%E4%B8%9A%E7%A8%8B%E5%BA%8F/" class="">
+      状态机漏洞发现 SOP (标准作业程序)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E7%AC%AC%E4%B8%80%E9%83%A8%E5%88%86%E9%82%AE%E4%BB%B6%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86/" class="">
+      这里写你这篇文章的真实标题</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-%E6%B3%A8%E5%85%A5%E6%A0%87%E5%87%86%E5%8C%96%E6%93%8D%E4%BD%9C%E8%B7%AF%E5%BE%84-sop/" class="">
+      进阶版的 SQL 注入标准化操作路径 (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-injection-bypass-record/" class="">
+      记一次布尔盲注漏洞的绕过与复现</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/readme/" class="">
+      Readme</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AF%86%E7%A0%81%E5%AD%A6%E5%A4%8D%E4%B9%A0/" class="">
+      密码学复习</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Github项目s</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/" class="">
+      NucleiAI 项目完整学习指南 — 面试准备</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" class="">
+      NucleiAI：给自动化扫描器装上 AI 大脑</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E5%9B%9B%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第四周 (2026-05-21 - 2026-05-24)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%89%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第三周 (2026-05-16 - 2026-05-20)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%BA%8C%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第二周 (2026-05-12 - 2026-05-18)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%80%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第一周 (2026-05-6- 2026-05-12)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E7%AC%AC%E4%B8%80%E5%A4%A9/" class="">
+      第一天</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/github%E9%AD%94%E6%94%B9/" class="">
+      github魔改</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E7%AE%80%E5%8E%86/" class="">
+      简历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95/" class="">
+      面试学习清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB/" class="">
+      面试知识体系</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93/" class="">
+      面试题库</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>HTB Starting Point - Fawn 渗透测试报告</h3>
+
+  <label for="toc-control">
+    
+    <img src="/icons/toc.svg" class="book-icon" alt="Table of Contents" />
+    
+  </label>
+</div>
+
+
+  
+  <aside class="hidden">
+    
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#htb-starting-point---fawn-渗透测试报告">HTB Starting Point - Fawn 渗透测试报告</a>
+      <ul>
+        <li><a href="#一靶机信息">一、靶机信息</a></li>
+        <li><a href="#二渗透测试完整流程">二、渗透测试完整流程</a></li>
+        <li><a href="#三两机对比meow-vs-fawn">三、两机对比：Meow vs Fawn</a></li>
+        <li><a href="#四修复建议">四、修复建议</a></li>
+        <li><a href="#五拓展思考">五、拓展思考</a></li>
+        <li><a href="#六htb-academy-知识点">六、HTB Academy 知识点</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+
+
+  </aside>
+  
+ 
+      </header>
+
+      
+      
+<article class="markdown book-post">
+  <h1>
+    HTB Starting Point - Fawn 渗透测试报告
+  </h1>
+  
+  <div class="flex align-center text-small book-post-date">
+    <img src="/icons/calendar.svg" class="book-icon" alt="Calendar" />
+    <span>July 10, 2026</span>
+  </div>
+
+
+
+  
+  <div class="text-small">
+    
+      <a href="/categories/%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95/">渗透测试</a>
+  </div>
+  
+
+  
+  <div class="text-small">
+    
+      <a href="/tags/htb/">HTB</a>, 
+      <a href="/tags/starting-point/">Starting Point</a>, 
+      <a href="/tags/ftp/">FTP</a>, 
+      <a href="/tags/%E5%8C%BF%E5%90%8D%E7%99%BB%E5%BD%95/">匿名登录</a>, 
+      <a href="/tags/nmap/">Nmap</a>
+  </div>
+  
+
+
+  <div class="book-post-content markdown-inner"><h2 id="htb-starting-point---fawn-渗透测试报告">HTB Starting Point - Fawn 渗透测试报告<a class="anchor" href="#htb-starting-point---fawn-%e6%b8%97%e9%80%8f%e6%b5%8b%e8%af%95%e6%8a%a5%e5%91%8a">#</a></h2>
+<h3 id="一靶机信息">一、靶机信息<a class="anchor" href="#%e4%b8%80%e9%9d%b6%e6%9c%ba%e4%bf%a1%e6%81%af">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th>项目</th>
+          <th>内容</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>平台</td>
+          <td>Hack The Box (HTB)</td>
+      </tr>
+      <tr>
+          <td>分类</td>
+          <td>Starting Point / Tier 0</td>
+      </tr>
+      <tr>
+          <td>机器名</td>
+          <td>Fawn</td>
+      </tr>
+      <tr>
+          <td>目标 IP</td>
+          <td>10.129.136.100</td>
+      </tr>
+      <tr>
+          <td>难度</td>
+          <td>入门级</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h3 id="二渗透测试完整流程">二、渗透测试完整流程<a class="anchor" href="#%e4%ba%8c%e6%b8%97%e9%80%8f%e6%b5%8b%e8%af%95%e5%ae%8c%e6%95%b4%e6%b5%81%e7%a8%8b">#</a></h3>
+<h4 id="阶段-1信息收集端口扫描">阶段 1：信息收集（端口扫描）<a class="anchor" href="#%e9%98%b6%e6%ae%b5-1%e4%bf%a1%e6%81%af%e6%94%b6%e9%9b%86%e7%ab%af%e5%8f%a3%e6%89%ab%e6%8f%8f">#</a></h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>nmap -sV -T4 -Pn 10.129.136.100</span></span></code></pre></div><p><strong>扫描结果：</strong></p>
+<pre tabindex="0"><code>PORT   STATE SERVICE    VERSION
+21/tcp open  tcpwrapped</code></pre><p><strong>关键发现：</strong> 目标开放 21 端口，即 FTP 服务。&ldquo;tcpwrapped&rdquo; 说明 nmap 无法识读版本号，但端口号本身就是最强指纹——21 = FTP。</p>
+<hr>
+<h4 id="阶段-2漏洞分析">阶段 2：漏洞分析<a class="anchor" href="#%e9%98%b6%e6%ae%b5-2%e6%bc%8f%e6%b4%9e%e5%88%86%e6%9e%90">#</a></h4>
+<p>FTP（文件传输协议）常见攻击面：</p>
+<ol>
+<li><strong>匿名登录</strong> — <code>anonymous</code> 账户无需密码直接登录（最可能）</li>
+<li><strong>弱密码爆破</strong> — 使用 hydra 对常见用户名/密码字典进行尝试</li>
+<li><strong>FTP 版本 CVE</strong> — 特定版本存在远程代码执行漏洞（如 vsftpd 2.3.4 后门）</li>
+<li><strong>敏感文件泄露</strong> — 登录后可读取的配置文件、数据库备份等</li>
+</ol>
+<p>入门靶机大概率是匿名登录。</p>
+<hr>
+<h4 id="阶段-3漏洞利用">阶段 3：漏洞利用<a class="anchor" href="#%e9%98%b6%e6%ae%b5-3%e6%bc%8f%e6%b4%9e%e5%88%a9%e7%94%a8">#</a></h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ftp 10.129.136.100</span></span></code></pre></div><p>连接后提示输入用户名和密码：</p>
+<pre tabindex="0"><code>Name (10.129.136.100): anonymous
+Password: (直接回车，空密码)</code></pre><p><strong>结果：</strong> 230 Login successful，成功以匿名身份登录。</p>
+<hr>
+<h4 id="阶段-4flag-获取">阶段 4：Flag 获取<a class="anchor" href="#%e9%98%b6%e6%ae%b5-4flag-%e8%8e%b7%e5%8f%96">#</a></h4>
+<p>FTP 与 Telnet 不同——文件需要通过 <code>get</code> 命令下载到本地，而非直接在终端查看：</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ls              <span style="color:#75715e"># 列出远程文件</span>
+</span></span><span style="display:flex;"><span>get flag.txt    <span style="color:#75715e"># 下载 flag 到本地</span>
+</span></span><span style="display:flex;"><span>bye             <span style="color:#75715e"># 退出 FTP</span></span></span></code></pre></div><p>退出后 flag.txt 已保存在本地当前目录，直接打开即可。</p>
+<p><strong>常用 FTP 命令速查：</strong></p>
+<table>
+  <thead>
+      <tr>
+          <th>命令</th>
+          <th>作用</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>ls</code></td>
+          <td>列出远程文件</td>
+      </tr>
+      <tr>
+          <td><code>get &lt;file&gt;</code></td>
+          <td>下载单个文件</td>
+      </tr>
+      <tr>
+          <td><code>mget *</code></td>
+          <td>批量下载所有文件</td>
+      </tr>
+      <tr>
+          <td><code>cd &lt;dir&gt;</code></td>
+          <td>切换远程目录</td>
+      </tr>
+      <tr>
+          <td><code>bye</code></td>
+          <td>退出 FTP 会话</td>
+      </tr>
+      <tr>
+          <td><code>binary</code></td>
+          <td>切换为二进制传输模式（下载图片/程序必须）</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h3 id="三两机对比meow-vs-fawn">三、两机对比：Meow vs Fawn<a class="anchor" href="#%e4%b8%89%e4%b8%a4%e6%9c%ba%e5%af%b9%e6%af%94meow-vs-fawn">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th></th>
+          <th>Meow</th>
+          <th>Fawn</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>端口</td>
+          <td>23 (Telnet)</td>
+          <td>21 (FTP)</td>
+      </tr>
+      <tr>
+          <td>攻击方式</td>
+          <td>空密码 root 登录</td>
+          <td>anonymous 匿名登录</td>
+      </tr>
+      <tr>
+          <td>交互模式</td>
+          <td>持续命令行会话</td>
+          <td>文件传输模式</td>
+      </tr>
+      <tr>
+          <td>获取 flag</td>
+          <td><code>cat flag.txt</code></td>
+          <td><code>get flag.txt</code></td>
+      </tr>
+      <tr>
+          <td>核心教训</td>
+          <td>Telnet 不安全+弱密码</td>
+          <td>FTP 匿名访问未关闭</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>共同的思维链：</strong> 扫描 → 识别服务 → 针对服务类型尝试常见弱点 → 获得访问 → 拿 flag。</p>
+<hr>
+<h3 id="四修复建议">四、修复建议<a class="anchor" href="#%e5%9b%9b%e4%bf%ae%e5%a4%8d%e5%bb%ba%e8%ae%ae">#</a></h3>
+<table>
+  <thead>
+      <tr>
+          <th>问题</th>
+          <th>建议</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>FTP 匿名登录</td>
+          <td>禁用 anonymous 账户</td>
+      </tr>
+      <tr>
+          <td>FTP 明文传输</td>
+          <td>替换为 SFTP 或 FTPS，加密数据传输</td>
+      </tr>
+      <tr>
+          <td>无访问控制</td>
+          <td>配置防火墙白名单，限制 FTP 访问来源</td>
+      </tr>
+      <tr>
+          <td>敏感文件可读</td>
+          <td>限制 FTP 用户目录范围（chroot），不允许遍历系统文件</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h3 id="五拓展思考">五、拓展思考<a class="anchor" href="#%e4%ba%94%e6%8b%93%e5%b1%95%e6%80%9d%e8%80%83">#</a></h3>
+<p><strong>匿名 FTP 在真实渗透中的价值：</strong></p>
+<p>如果在真实目标的公网 FTP 碰到匿名登录，不只是拿 flag，还可以：</p>
+<ol>
+<li><strong>情报收集</strong> — 查看共享的文件，获取用户名、内部文档、网络拓扑</li>
+<li><strong>上传 Webshell</strong> — 如果 FTP 目录恰好是 Web 根目录，上传一句话木马拿 WebShell</li>
+<li><strong>内网跳板</strong> — FTP 服务器往往同时连接内外网，可作为横向移动的起点</li>
+<li><strong>密码喷洒</strong> — 发现的用户名列表可用于其他服务（SSH、邮箱）的密码爆破</li>
+</ol>
+<hr>
+<h3 id="六htb-academy-知识点">六、HTB Academy 知识点<a class="anchor" href="#%e5%85%adhtb-academy-%e7%9f%a5%e8%af%86%e7%82%b9">#</a></h3>
+<p>Academy 交互式教程中涉及的核心问答：</p>
+<table>
+  <thead>
+      <tr>
+          <th>问题</th>
+          <th>答案</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>FTP 是什么的缩写？</td>
+          <td>File Transfer Protocol</td>
+      </tr>
+      <tr>
+          <td>FTP 默认监听端口？</td>
+          <td>21</td>
+      </tr>
+      <tr>
+          <td>基于 SSH 的 FTP 安全替代协议？</td>
+          <td>SFTP</td>
+      </tr>
+      <tr>
+          <td>测试连通性的 ICMP 命令？</td>
+          <td>ping</td>
+      </tr>
+      <tr>
+          <td>FTP 客户端帮助菜单命令？</td>
+          <td><code>ftp -?</code></td>
+      </tr>
+      <tr>
+          <td>FTP 客户端在线帮助命令？</td>
+          <td><code>?</code> 或 <code>help</code></td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>补充知识：</strong></p>
+<ul>
+<li>FTP 数据传输为<strong>明文</strong>，密码和文件内容均不加密，可被中间人截获</li>
+<li>SFTP（SSH File Transfer Protocol）通过 SSH 隧道加密传输，是 FTP 的安全替代</li>
+<li>FTPS 是另一选择，通过 TLS/SSL 加密 FTP 连接</li>
+<li><code>ping</code> 基于 ICMP 协议，是测试网络连通性的第一步</li>
+<li>nmap OS 检测 (<code>-O</code>) 通过 TCP/IP 协议栈指纹判断目标操作系统</li>
+</ul>
+</div>
+</article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+  <div>
+  
+    <a href="/posts/htb-cap-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="flex align-center">
+      <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+      <span>HTB Starting Point - Cap 渗透测试报告</span>
+    </a>
+  
+  </div>
+  <div>
+  
+    <a href="/posts/htb-meow-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="flex align-center">
+      <span>HTB Starting Point - Meow 渗透测试完整报告</span>
+      <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+    </a>
+  
+  </div>
+</div>
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#htb-starting-point---fawn-渗透测试报告">HTB Starting Point - Fawn 渗透测试报告</a>
+      <ul>
+        <li><a href="#一靶机信息">一、靶机信息</a></li>
+        <li><a href="#二渗透测试完整流程">二、渗透测试完整流程</a></li>
+        <li><a href="#三两机对比meow-vs-fawn">三、两机对比：Meow vs Fawn</a></li>
+        <li><a href="#四修复建议">四、修复建议</a></li>
+        <li><a href="#五拓展思考">五、拓展思考</a></li>
+        <li><a href="#六htb-academy-知识点">六、HTB Academy 知识点</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+
+
+    </div>
+  </aside>
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

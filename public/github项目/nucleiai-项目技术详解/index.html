@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="ltr">
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="一、问题的起点#如果你做过安全扫描，你一定经历过这个场景：
+Nuclei 跑完一轮，输出 50 条告警。其中 15 条是&#34;技术识别&#34;（检测到目标用了 Nginx），10 条是误报（教程页的代码示例触发了 XSS 规则），真正需要看的漏洞只有 5 条。
+自动化扫描器的最大痛点是高误报率。Nuclei 作为优秀的开源扫描引擎，只做规则匹配不做分析——它告诉你&#34;匹配到了关键词&#34;，但不关心这是真实漏洞还是教学代码。
+这就是 NucleiAI 要解决的问题：在 Nuclei 之上构建一个 AI 分析层，自动区分真实漏洞和误报。
+二、架构概览#用户浏览器 │ ├─ GET / → Dashboard（含 AI 判定 &#43; 置信度 &#43; 理由） ├─ POST / → 全流程: │ ├─ fingerprint_target() [httpx → 技术栈探测] │ ├─ run_nuclei_scan() [Nuclei → 20 个模板扫描 &#43; 指纹智能选模] │ ├─ filter_results() [Ollama 批量 AI → 5 条硬规则修正] │ └─ scan_result_to_row() [数据处理] ├─ GET /report/{id} → HTML 报告（含 AI 安全摘要） └─ GET /compare → 两次扫描 Diff 对比 靶场：vuln_server.py (14 漏洞 &#43; 6 干扰项 = 20 端点) 模板库：5 demo &#43; 15 vuln = 20 个模板 核心防线：AI 语义分析 &#43; 硬规则确定性修正技术栈：Python FastAPI 后端 &#43; Jinja2 前端 &#43; Nuclei (Go) 扫描引擎 &#43; Ollama 本地 LLM。
+">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:1313/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/">
+  <meta property="og:site_name" content="Z-tianyuan 的技术基地">
+  <meta property="og:title" content="NucleiAI：给自动化扫描器装上 AI 大脑">
+  <meta property="og:description" content="一、问题的起点#如果你做过安全扫描，你一定经历过这个场景：
+Nuclei 跑完一轮，输出 50 条告警。其中 15 条是&#34;技术识别&#34;（检测到目标用了 Nginx），10 条是误报（教程页的代码示例触发了 XSS 规则），真正需要看的漏洞只有 5 条。
+自动化扫描器的最大痛点是高误报率。Nuclei 作为优秀的开源扫描引擎，只做规则匹配不做分析——它告诉你&#34;匹配到了关键词&#34;，但不关心这是真实漏洞还是教学代码。
+这就是 NucleiAI 要解决的问题：在 Nuclei 之上构建一个 AI 分析层，自动区分真实漏洞和误报。
+二、架构概览#用户浏览器 │ ├─ GET / → Dashboard（含 AI 判定 &#43; 置信度 &#43; 理由） ├─ POST / → 全流程: │ ├─ fingerprint_target() [httpx → 技术栈探测] │ ├─ run_nuclei_scan() [Nuclei → 20 个模板扫描 &#43; 指纹智能选模] │ ├─ filter_results() [Ollama 批量 AI → 5 条硬规则修正] │ └─ scan_result_to_row() [数据处理] ├─ GET /report/{id} → HTML 报告（含 AI 安全摘要） └─ GET /compare → 两次扫描 Diff 对比 靶场：vuln_server.py (14 漏洞 &#43; 6 干扰项 = 20 端点) 模板库：5 demo &#43; 15 vuln = 20 个模板 核心防线：AI 语义分析 &#43; 硬规则确定性修正技术栈：Python FastAPI 后端 &#43; Jinja2 前端 &#43; Nuclei (Go) 扫描引擎 &#43; Ollama 本地 LLM。">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="github项目">
+    <meta property="article:published_time" content="2026-05-26T22:00:00+08:00">
+    <meta property="article:modified_time" content="2026-05-26T22:00:00+08:00">
+    <meta property="article:tag" content="NucleiAI">
+    <meta property="article:tag" content="Nuclei">
+    <meta property="article:tag" content="AI安全">
+    <meta property="article:tag" content="误报过滤">
+    <meta property="article:tag" content="Prompt工程">
+    <meta property="article:tag" content="开源项目">
+
+
+  <meta itemprop="name" content="NucleiAI：给自动化扫描器装上 AI 大脑">
+  <meta itemprop="description" content="一、问题的起点#如果你做过安全扫描，你一定经历过这个场景：
+Nuclei 跑完一轮，输出 50 条告警。其中 15 条是&#34;技术识别&#34;（检测到目标用了 Nginx），10 条是误报（教程页的代码示例触发了 XSS 规则），真正需要看的漏洞只有 5 条。
+自动化扫描器的最大痛点是高误报率。Nuclei 作为优秀的开源扫描引擎，只做规则匹配不做分析——它告诉你&#34;匹配到了关键词&#34;，但不关心这是真实漏洞还是教学代码。
+这就是 NucleiAI 要解决的问题：在 Nuclei 之上构建一个 AI 分析层，自动区分真实漏洞和误报。
+二、架构概览#用户浏览器 │ ├─ GET / → Dashboard（含 AI 判定 &#43; 置信度 &#43; 理由） ├─ POST / → 全流程: │ ├─ fingerprint_target() [httpx → 技术栈探测] │ ├─ run_nuclei_scan() [Nuclei → 20 个模板扫描 &#43; 指纹智能选模] │ ├─ filter_results() [Ollama 批量 AI → 5 条硬规则修正] │ └─ scan_result_to_row() [数据处理] ├─ GET /report/{id} → HTML 报告（含 AI 安全摘要） └─ GET /compare → 两次扫描 Diff 对比 靶场：vuln_server.py (14 漏洞 &#43; 6 干扰项 = 20 端点) 模板库：5 demo &#43; 15 vuln = 20 个模板 核心防线：AI 语义分析 &#43; 硬规则确定性修正技术栈：Python FastAPI 后端 &#43; Jinja2 前端 &#43; Nuclei (Go) 扫描引擎 &#43; Ollama 本地 LLM。">
+  <meta itemprop="datePublished" content="2026-05-26T22:00:00+08:00">
+  <meta itemprop="dateModified" content="2026-05-26T22:00:00+08:00">
+  <meta itemprop="wordCount" content="358">
+  <meta itemprop="keywords" content="NucleiAI,Nuclei,AI安全,误报过滤,Prompt工程,开源项目">
+
+<title>NucleiAI：给自动化扫描器装上 AI 大脑 | Z-tianyuan 的技术基地</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="http://localhost:1313/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/">
+<link rel="stylesheet" href="/book.min.7eb6069de6354813be5a768bcbad6638d662b9da39f57aff88fc87665f0416a0.css" integrity="sha256-frYGneY1SBO&#43;WnaLy61mONZiudo59Xr/iPyHZl8EFqA=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.1b4faa1831a133276ca4db82972ede4b5f3ade80c5a844b37ea382806b8c37dc.js" integrity="sha256-G0&#43;qGDGhMydspNuCly7eS1863oDFqESzfqOCgGuMN9w=" crossorigin="anonymous"></script>
+
+
+
+  
+</head>
+<body dir="ltr" class="book-kind-page book-type-github项目">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Z-tianyuan 的技术基地</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Posts</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-three-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Three 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-crocodile-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Crocodile 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-sequel-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Sequel 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-appointment-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Appointment 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-redeemer-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Redeemer 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-dancing-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Dancing 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-cap-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Cap 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-fawn-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Fawn 渗透测试报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/htb-meow-%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%8A%A5%E5%91%8A/" class="">
+      HTB Starting Point - Meow 渗透测试完整报告</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93%E4%B8%8E%E8%AF%A6%E8%A7%A3/" class="">
+      面试题库与详解</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB%E5%85%A8%E8%A7%A3/" class="">
+      面试知识体系全解 — 从基础到AI安全</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95%E4%B8%8E%E6%A8%A1%E6%8B%9F%E9%9D%A2%E8%AF%95/" class="">
+      面试学习清单与模拟面试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%BD%91%E7%BB%9C%E6%94%BB%E9%98%B2%E6%9C%9F%E6%9C%AB%E8%80%83%E8%AF%95%E5%A4%8D%E4%B9%A0%E9%87%8D%E7%82%B9/" class="">
+      网络攻防期末考试复习重点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AC%AC%E5%8D%81%E4%B8%80%E5%91%A8%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98/" class="">
+      第十一周学习复盘 (2026-05-11 - 2026-05-17)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%9A%8F%E8%AE%B0/" class="">
+      随记</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E7%AE%80%E5%8E%86%E9%A1%B9%E7%9B%AE%E6%A8%A1%E6%9D%BF/" class="">
+      简历项目模板</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ai-%E6%B2%99%E7%AE%B1%E7%9A%84%E6%B5%8B%E8%AF%95/" class="">
+      ai 沙箱的测试</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%95%B4%E7%90%86%E5%9B%9B%E4%B8%AA%E6%98%9F%E6%9C%9F%E5%AD%A6%E4%B9%A0%E7%9A%84%E7%9F%A5%E8%AF%86/" class="">
+      整理四个星期学习的知识</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AE%9E%E6%88%98-oob-%E7%9B%B2%E6%89%93-ssrf-sop/" class="">
+      实战 OOB 盲打 SSRF (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E8%BF%87%E7%A8%8B%E4%B8%AD%E7%9A%84%E9%97%AE%E9%A2%98%E8%A7%A3%E7%AD%94/" class="">
+      SSRF漏洞过程中的问题解答</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98%E8%B7%AF%E5%BE%84sop/" class="">
+      SSRF漏洞挖掘路径（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%88%98%E6%9C%AF%E5%A4%8D%E4%B9%A0/" class="">
+      SSRF 战术复习</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E7%A0%B4%E5%B1%80%E6%96%B9%E6%B3%95/" class="">
+      ssrf破局方法</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web%E9%87%8C%E9%9D%A2%E7%9A%84%E6%A0%B8%E5%BF%83%E7%9F%A5%E8%AF%86%E7%82%B9/" class="">
+      web里面的核心知识点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E6%8A%80%E6%9C%AF%E5%91%98%E7%9A%84%E7%9B%B2%E7%82%B9/" class="">
+      技术员的盲点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf-%E6%8E%A2%E7%A9%B6%E4%B8%8E%E6%8C%96%E6%8E%98%E8%BF%87%E7%A8%8Bsrc-%E7%9B%AE%E6%A0%87/" class="">
+      SSRF 探究与挖掘过程（SRC 目标）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/ssrf%E6%BC%8F%E6%B4%9E%E6%8C%96%E6%8E%98/" class="">
+      SSRF漏洞挖掘</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%8B%A9%E7%8C%8Esop/" class="">
+      访问控制漏洞狩猎（SOP）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%B4%A2%E8%B7%AF%E5%BE%84/" class="">
+      访问控制漏洞的探索路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E6%BC%8F%E6%B4%9E%E4%B8%8E%E6%9D%83%E9%99%90%E5%8D%87%E7%BA%A7/" class="">
+      访问控制漏洞与权限升级</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E9%BB%91%E5%AE%A2%E5%AF%B9%E4%BA%8E%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%8E%A2%E7%A9%B6%E8%BF%87%E7%A8%8B/" class="">
+      黑客对于逻辑漏洞的探究过程</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%8A%93%E6%8D%95%E7%9A%84%E6%95%B4%E7%90%86%E8%A1%A8%E6%A0%BC/" class="">
+      业务逻辑漏洞抓捕的整理表格</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E7%B1%BB%E5%9E%8B/" class="">
+      业务逻辑漏洞的类型</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/web-%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E6%B5%8B%E8%AF%95-sop-%E6%A3%80%E6%9F%A5%E6%B8%85%E5%8D%95/" class="">
+      Web 业务逻辑漏洞测试 SOP 检查清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E5%A6%82%E4%BD%95%E8%AE%AD%E7%BB%83%E8%87%AA%E5%B7%B1%E6%89%93%E7%A0%B4%E5%9B%BA%E5%AE%9A%E6%80%9D%E7%BB%B4/" class="">
+      如何训练自己打破“固定思维”</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%EF%B8%8F%EF%B8%8F-%E7%8A%B6%E6%80%81%E6%9C%BA%E6%BC%8F%E6%B4%9E%E5%8F%91%E7%8E%B0-sop-%E6%A0%87%E5%87%86%E4%BD%9C%E4%B8%9A%E7%A8%8B%E5%BA%8F/" class="">
+      状态机漏洞发现 SOP (标准作业程序)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/-%E7%AC%AC%E4%B8%80%E9%83%A8%E5%88%86%E9%82%AE%E4%BB%B6%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E7%9A%84%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86/" class="">
+      这里写你这篇文章的真实标题</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-%E6%B3%A8%E5%85%A5%E6%A0%87%E5%87%86%E5%8C%96%E6%93%8D%E4%BD%9C%E8%B7%AF%E5%BE%84-sop/" class="">
+      进阶版的 SQL 注入标准化操作路径 (SOP)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/sql-injection-bypass-record/" class="">
+      记一次布尔盲注漏洞的绕过与复现</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/readme/" class="">
+      Readme</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/posts/%E5%AF%86%E7%A0%81%E5%AD%A6%E5%A4%8D%E4%B9%A0/" class="">
+      密码学复习</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Github项目s</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/" class="">
+      NucleiAI 项目完整学习指南 — 面试准备</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" class="active">
+      NucleiAI：给自动化扫描器装上 AI 大脑</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E5%9B%9B%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第四周 (2026-05-21 - 2026-05-24)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%89%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第三周 (2026-05-16 - 2026-05-20)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%BA%8C%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第二周 (2026-05-12 - 2026-05-18)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E4%B8%80%E5%91%A8/" class="">
+      NucleiAI 项目学习复盘 — 第一周 (2026-05-6- 2026-05-12)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/%E7%AC%AC%E4%B8%80%E5%A4%A9/" class="">
+      第一天</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/github%E9%A1%B9%E7%9B%AE/github%E9%AD%94%E6%94%B9/" class="">
+      github魔改</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E7%AE%80%E5%8E%86/" class="">
+      简历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E5%AD%A6%E4%B9%A0%E6%B8%85%E5%8D%95/" class="">
+      面试学习清单</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E7%9F%A5%E8%AF%86%E4%BD%93%E7%B3%BB/" class="">
+      面试知识体系</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/%E9%9D%A2%E8%AF%95%E9%A2%98%E5%BA%93/" class="">
+      面试题库</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>NucleiAI：给自动化扫描器装上 AI 大脑</h3>
+
+  <label for="toc-control">
+    
+    <img src="/icons/toc.svg" class="book-icon" alt="Table of Contents" />
+    
+  </label>
+</div>
+
+
+  
+  <aside class="hidden">
+    
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#一问题的起点">一、问题的起点</a></li>
+    <li><a href="#二架构概览">二、架构概览</a></li>
+    <li><a href="#三ai-误报过滤三个关键设计">三、AI 误报过滤：三个关键设计</a>
+      <ul>
+        <li><a href="#31-从串行到批量5-分钟--1-分钟">3.1 从串行到批量：5 分钟 → 1 分钟</a></li>
+        <li><a href="#32-prompt-工程场景化--抽象规则">3.2 Prompt 工程：场景化 &gt; 抽象规则</a></li>
+        <li><a href="#33-混合防线ai--硬规则">3.3 混合防线：AI + 硬规则</a></li>
+      </ul>
+    </li>
+    <li><a href="#四一个致命-bug-的教训">四、一个致命 Bug 的教训</a></li>
+    <li><a href="#五测试数据">五、测试数据</a></li>
+    <li><a href="#六项目亮点总结">六、项目亮点总结</a></li>
+    <li><a href="#七后续方向">七、后续方向</a></li>
+  </ul>
+</nav>
+
+
+
+  </aside>
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><h2 id="一问题的起点">一、问题的起点<a class="anchor" href="#%e4%b8%80%e9%97%ae%e9%a2%98%e7%9a%84%e8%b5%b7%e7%82%b9">#</a></h2>
+<p>如果你做过安全扫描，你一定经历过这个场景：</p>
+<blockquote class='book-hint '>
+<p>Nuclei 跑完一轮，输出 50 条告警。其中 15 条是&quot;技术识别&quot;（检测到目标用了 Nginx），10 条是误报（教程页的代码示例触发了 XSS 规则），真正需要看的漏洞只有 5 条。</p>
+</blockquote><p>自动化扫描器的最大痛点是<strong>高误报率</strong>。Nuclei 作为优秀的开源扫描引擎，只做规则匹配不做分析——它告诉你&quot;匹配到了关键词&quot;，但不关心这是真实漏洞还是教学代码。</p>
+<p>这就是 NucleiAI 要解决的问题：<strong>在 Nuclei 之上构建一个 AI 分析层，自动区分真实漏洞和误报。</strong></p>
+<hr>
+<h2 id="二架构概览">二、架构概览<a class="anchor" href="#%e4%ba%8c%e6%9e%b6%e6%9e%84%e6%a6%82%e8%a7%88">#</a></h2>
+<pre tabindex="0"><code>用户浏览器
+  │
+  ├─ GET  /              → Dashboard（含 AI 判定 + 置信度 + 理由）
+  ├─ POST /              → 全流程:
+  │   ├─ fingerprint_target()    [httpx → 技术栈探测]
+  │   ├─ run_nuclei_scan()       [Nuclei → 20 个模板扫描 + 指纹智能选模]
+  │   ├─ filter_results()        [Ollama 批量 AI → 5 条硬规则修正]
+  │   └─ scan_result_to_row()    [数据处理]
+  ├─ GET  /report/{id}  → HTML 报告（含 AI 安全摘要）
+  └─ GET  /compare      → 两次扫描 Diff 对比
+
+靶场：vuln_server.py (14 漏洞 + 6 干扰项 = 20 端点)
+模板库：5 demo + 15 vuln = 20 个模板
+核心防线：AI 语义分析 + 硬规则确定性修正</code></pre><p>技术栈：<strong>Python FastAPI</strong> 后端 + <strong>Jinja2</strong> 前端 + <strong>Nuclei</strong> (Go) 扫描引擎 + <strong>Ollama</strong> 本地 LLM。</p>
+<hr>
+<h2 id="三ai-误报过滤三个关键设计">三、AI 误报过滤：三个关键设计<a class="anchor" href="#%e4%b8%89ai-%e8%af%af%e6%8a%a5%e8%bf%87%e6%bb%a4%e4%b8%89%e4%b8%aa%e5%85%b3%e9%94%ae%e8%ae%be%e8%ae%a1">#</a></h2>
+<h3 id="31-从串行到批量5-分钟--1-分钟">3.1 从串行到批量：5 分钟 → 1 分钟<a class="anchor" href="#31-%e4%bb%8e%e4%b8%b2%e8%a1%8c%e5%88%b0%e6%89%b9%e9%87%8f5-%e5%88%86%e9%92%9f--1-%e5%88%86%e9%92%9f">#</a></h3>
+<p>第一版逐条调用 Ollama——9 条扫描结果，每条 30 秒，总共 5 分钟。这在真实场景中不可接受。</p>
+<p><strong>批量方案</strong>：把全部结果拼成一个 Prompt，单次 LLM 推理返回 JSON 数组：</p>
+<pre tabindex="0"><code>输入: {count} 条扫描结果的摘要列表
+输出: [{finding_type, is_false_positive, confidence, reason}, ...]</code></pre><p>性能从 5 分钟降到 1 分钟（5x 提升）。更意外的是，<strong>准确率也提升了</strong>——LLM 看到全部上下文后，能更好地判断&quot;哪些是真正的漏洞 vs 哪些只是信息提示&quot;。</p>
+<h3 id="32-prompt-工程场景化--抽象规则">3.2 Prompt 工程：场景化 &gt; 抽象规则<a class="anchor" href="#32-prompt-%e5%b7%a5%e7%a8%8b%e5%9c%ba%e6%99%af%e5%8c%96--%e6%8a%bd%e8%b1%a1%e8%a7%84%e5%88%99">#</a></h3>
+<p>经过 5 轮迭代，我学到的最重要一课：</p>
+<table>
+  <thead>
+      <tr>
+          <th>抽象规则</th>
+          <th>场景化指引</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>&ldquo;区分教育内容和漏洞&rdquo;</td>
+          <td>&ldquo;标题含&rsquo;教程&rsquo;&lsquo;入门&rsquo;的页面通常是教学文章，代码标签出现在教学示例中而非用户输入回显&rdquo;</td>
+      </tr>
+      <tr>
+          <td>&ldquo;检测输入是否被转义&rdquo;</td>
+          <td>&ldquo;用户输入已被 HTML 实体编码（如 <code>&amp;lt;script&amp;gt;</code>），没有真正的脚本执行点&rdquo;</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>URL 路径是关键上下文</strong>：<code>/blog/xss-tutorial</code> 和 <code>/search?q=</code> 的语义差别，对 LLM 判断帮助巨大。</p>
+<h3 id="33-混合防线ai--硬规则">3.3 混合防线：AI + 硬规则<a class="anchor" href="#33-%e6%b7%b7%e5%90%88%e9%98%b2%e7%ba%bfai--%e7%a1%ac%e8%a7%84%e5%88%99">#</a></h3>
+<p>8B 量化模型（qwen3:8b Q4_K_M）存在固有的一致性问题——同一数据多次测试，准确率在 75%-100% 波动。单纯依赖 AI 无法保证可靠性。</p>
+<p>设计了 5 条硬规则自动修正：</p>
+<table>
+  <thead>
+      <tr>
+          <th>规则</th>
+          <th>触发条件</th>
+          <th>动作</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>技术识别保护</td>
+          <td>标签为 tech 类型</td>
+          <td>永不标误报</td>
+      </tr>
+      <tr>
+          <td>XSS 转义检测</td>
+          <td>body 含 <code>&amp;lt;script&amp;gt;</code> 且无真实 <code>&lt;script&gt;</code></td>
+          <td>自动标误报</td>
+      </tr>
+      <tr>
+          <td>内部重定向</td>
+          <td>Location 头为内部路径</td>
+          <td>自动标误报</td>
+      </tr>
+      <tr>
+          <td>调试已关闭</td>
+          <td>body 含 &ldquo;Debug Mode: OFF&rdquo; 或 &ldquo;redacted&rdquo;</td>
+          <td>自动标误报</td>
+      </tr>
+      <tr>
+          <td>Git 文字提及</td>
+          <td>提及 git 但无文件链接</td>
+          <td>自动标误报</td>
+      </tr>
+  </tbody>
+</table>
+<p>这就像<strong>自动驾驶的感知模型 + 规则引擎</strong>——AI 处理模糊判断，规则保证安全底线。</p>
+<hr>
+<h2 id="四一个致命-bug-的教训">四、一个致命 Bug 的教训<a class="anchor" href="#%e5%9b%9b%e4%b8%80%e4%b8%aa%e8%87%b4%e5%91%bd-bug-%e7%9a%84%e6%95%99%e8%ae%ad">#</a></h2>
+<p>排查了两天，AI 判定质量一直很差。</p>
+<p>最后发现 <code>_summarize_result()</code> 函数里用 <code>response.split(&quot;\r\n\r\n&quot;)[0]</code> 提取响应预览——这是 <strong>HTTP 头部</strong>，不是正文。AI 在做判定时根本看不到页面实际内容，只能盲猜。</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 修复前：AI 只看到 HTTP 头</span>
+</span></span><span style="display:flex;"><span>response_preview <span style="color:#f92672">=</span> response<span style="color:#f92672">.</span>split(<span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\r\n\r\n</span><span style="color:#e6db74">&#34;</span>)[<span style="color:#ae81ff">0</span>][:<span style="color:#ae81ff">400</span>]
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 修复后：AI 能看到头 + 正文</span>
+</span></span><span style="display:flex;"><span>parts <span style="color:#f92672">=</span> response<span style="color:#f92672">.</span>split(<span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\r\n\r\n</span><span style="color:#e6db74">&#34;</span>, <span style="color:#ae81ff">1</span>)
+</span></span><span style="display:flex;"><span>headers <span style="color:#f92672">=</span> parts[<span style="color:#ae81ff">0</span>][:<span style="color:#ae81ff">200</span>]
+</span></span><span style="display:flex;"><span>body <span style="color:#f92672">=</span> parts[<span style="color:#ae81ff">1</span>][:<span style="color:#ae81ff">600</span>]
+</span></span><span style="display:flex;"><span>response_preview <span style="color:#f92672">=</span> <span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">{</span>headers<span style="color:#e6db74">}</span><span style="color:#ae81ff">\n\n</span><span style="color:#e6db74">--- response body ---</span><span style="color:#ae81ff">\n</span><span style="color:#e6db74">{</span>body<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span></span></span></code></pre></div><p><strong>教训</strong>：AI 应用的质量瓶颈往往不在模型本身，而在<strong>喂给模型的数据质量</strong>。Garbage in, garbage out.</p>
+<hr>
+<h2 id="五测试数据">五、测试数据<a class="anchor" href="#%e4%ba%94%e6%b5%8b%e8%af%95%e6%95%b0%e6%8d%ae">#</a></h2>
+<p>自建漏洞靶场：14 个真实漏洞 + 6 个误报干扰项 = 20 个端点，触发 26 条检测结果。</p>
+<table>
+  <thead>
+      <tr>
+          <th>分类</th>
+          <th style="text-align: center">准确率</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>真实漏洞正确确认</td>
+          <td style="text-align: center">100%</td>
+      </tr>
+      <tr>
+          <td>误报正确过滤</td>
+          <td style="text-align: center">100%</td>
+      </tr>
+      <tr>
+          <td>综合准确率（最终轮）</td>
+          <td style="text-align: center">100%</td>
+      </tr>
+      <tr>
+          <td>稳态准确率（混合防线保证）</td>
+          <td style="text-align: center">90%+</td>
+      </tr>
+  </tbody>
+</table>
+<p>模型：qwen3:8b (Q4_K_M)，批量分析（BATCH_SIZE=5），5 条硬规则兜底。</p>
+<hr>
+<h2 id="六项目亮点总结">六、项目亮点总结<a class="anchor" href="#%e5%85%ad%e9%a1%b9%e7%9b%ae%e4%ba%ae%e7%82%b9%e6%80%bb%e7%bb%93">#</a></h2>
+<ol>
+<li><strong>全栈能力</strong>：Python 后端 + Jinja2 前端 + AI 集成 + Go 工具链（2000+ 行代码）</li>
+<li><strong>AI 应用深度</strong>：不只是&quot;调 API&quot;，而是 Prompt 工程 5 轮迭代 + 混合防线设计 + 模型选型</li>
+<li><strong>安全理解</strong>：独立编写 14 个漏洞端点 + 6 个干扰场景 + 20 个检测模板</li>
+<li><strong>工程化思维</strong>：性能优化（5min→1min）+ 优雅降级（AI 不可用时仍可用）+ 扫描 Diff 对比</li>
+</ol>
+<hr>
+<h2 id="七后续方向">七、后续方向<a class="anchor" href="#%e4%b8%83%e5%90%8e%e7%bb%ad%e6%96%b9%e5%90%91">#</a></h2>
+<ul>
+<li>接入更大模型（qwen3:32b 或云端 API）验证准确率上限</li>
+<li>前端重构为 React/Vue</li>
+<li>增加更多漏洞类型（文件上传漏洞、XXE、反序列化）</li>
+<li>CI/CD 集成（GitHub Actions 触发扫描）</li>
+<li>支持 Nuclei 官方全量模板库</li>
+</ul>
+<hr>
+<p>项目地址：<a href="https://github.com/Z-tianyuan/NucleiAI">github.com/Z-tianyuan/NucleiAI</a></p>
+</article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+  
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/github%E9%A1%B9%E7%9B%AE/%E9%A1%B9%E7%9B%AE%E5%AE%8C%E6%95%B4%E5%AD%A6%E4%B9%A0%E6%8C%87%E5%8D%97/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>NucleiAI 项目完整学习指南 — 面试准备</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/github%E9%A1%B9%E7%9B%AE/nucleiai-%E9%A1%B9%E7%9B%AE%E5%AD%A6%E4%B9%A0%E5%A4%8D%E7%9B%98--%E7%AC%AC%E5%9B%9B%E5%91%A8/" class="flex align-center">
+        <span>NucleiAI 项目学习复盘 — 第四周 (2026-05-21 - 2026-05-24)</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
+  
+<nav id="TableOfContents">
+  <ul>
+    <li><a href="#一问题的起点">一、问题的起点</a></li>
+    <li><a href="#二架构概览">二、架构概览</a></li>
+    <li><a href="#三ai-误报过滤三个关键设计">三、AI 误报过滤：三个关键设计</a>
+      <ul>
+        <li><a href="#31-从串行到批量5-分钟--1-分钟">3.1 从串行到批量：5 分钟 → 1 分钟</a></li>
+        <li><a href="#32-prompt-工程场景化--抽象规则">3.2 Prompt 工程：场景化 &gt; 抽象规则</a></li>
+        <li><a href="#33-混合防线ai--硬规则">3.3 混合防线：AI + 硬规则</a></li>
+      </ul>
+    </li>
+    <li><a href="#四一个致命-bug-的教训">四、一个致命 Bug 的教训</a></li>
+    <li><a href="#五测试数据">五、测试数据</a></li>
+    <li><a href="#六项目亮点总结">六、项目亮点总结</a></li>
+    <li><a href="#七后续方向">七、后续方向</a></li>
+  </ul>
+</nav>
+
+
+
+    </div>
+  </aside>
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
