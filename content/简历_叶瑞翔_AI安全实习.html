@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>叶瑞翔 — AI 安全 / 安全开发实习</title>
+<style>
+  @page { margin: 10mm 13mm; size: A4; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 12px; line-height: 1.6; color: #1e293b;
+    max-width: 210mm; margin: 0 auto; padding: 12mm 13mm;
+  }
+
+  /* ── Header ── */
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .header h1 { font-size: 26px; letter-spacing: 1.5px; }
+  .header .sub { color: #475569; font-size: 12.5px; margin-top: 3px; }
+  .header .contact { text-align: right; font-size: 11px; color: #64748b; line-height: 1.7; }
+  .header .contact a { color: #2563eb; text-decoration: none; }
+
+  /* ── Section ── */
+  .section { margin-bottom: 16px; }
+  .section-title {
+    font-size: 14px; font-weight: 700; color: #1e40af;
+    border-bottom: 2px solid #2563eb; padding-bottom: 3px; margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+
+  /* ── Education ── */
+  .edu-line { font-size: 12px; display: flex; justify-content: space-between; }
+  .edu-line .school { font-weight: 700; }
+  .edu-line .meta { color: #64748b; font-size: 11px; }
+
+  /* ── Skills ── */
+  .skill-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px 16px; }
+  .skill-item { font-size: 11.5px; }
+  .skill-item b { font-size: 10.5px; color: #64748b; display: block; }
+
+  /* ── Projects ── */
+  .project { margin-bottom: 13px; }
+  .project-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+  .project-top .name { font-size: 13.5px; font-weight: 700; }
+  .project-top .tech { font-size: 10.5px; color: #64748b; }
+  .project ul { padding-left: 17px; }
+  .project li { font-size: 11.5px; margin-bottom: 3.5px; }
+  .highlight { color: #2563eb; font-weight: 600; }
+
+  /* ── Self Eval ── */
+  .eval-row { display: flex; gap: 12px; }
+  .eval-row .tag {
+    flex: 1; background: #f1f5f9; border-radius: 6px;
+    padding: 7px 10px; text-align: center; font-size: 11.5px;
+  }
+
+  /* ── Footer ── */
+  .footer { margin-top: 16px; padding-top: 6px; border-top: 1px solid #e2e8f0;
+            font-size: 10px; color: #94a3b8; text-align: center; }
+
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+
+<!-- ====== HEADER ====== -->
+<div class="header">
+  <div>
+    <h1>叶瑞翔</h1>
+    <div class="sub">网络安全专业 · 大三在读 · 期望岗位：AI 安全 / 安全开发实习生（可实习 6 个月）</div>
+  </div>
+  <div class="contact">
+    z-tianyuan@outlook.com<br>
+    19516920389<br>
+    <a href="https://github.com/Z-tianyuan">github.com/Z-tianyuan</a> · 无锡
+  </div>
+</div>
+
+<!-- ====== EDUCATION ====== -->
+<div class="section">
+  <div class="section-title">教育背景</div>
+  <div class="edu-line">
+    <span><span class="school">江苏海洋大学</span> · 网络工程 · 本科</span>
+    <span class="meta">2023.09 – 2027.06 | 蓝桥杯省赛三等奖</span>
+  </div>
+</div>
+
+<!-- ====== SKILLS ====== -->
+<div class="section">
+  <div class="section-title">专业技能</div>
+  <div class="skill-grid">
+    <div class="skill-item"><b>语言 & 框架</b>Python（主力）· FastAPI · Streamlit</div>
+    <div class="skill-item"><b>安全能力</b>Nuclei（YAML模板）· 漏洞挖掘（SSRF/XSS/SQLi）· OWASP Top 10</div>
+    <div class="skill-item"><b>AI / LLM</b>Ollama 本地部署 · Prompt 工程 · LLM 安全（越狱/对齐）</div>
+    <div class="skill-item"><b>数据 & 存储</b>Pandas · NumPy · SQLite</div>
+    <div class="skill-item"><b>LLM 安全攻防</b>Prompt Injection · WAF 设计 · 多模型鲁棒性测试</div>
+    <div class="skill-item"><b>其他</b>Git · Jinja2 · httpx · Linux 基础</div>
+  </div>
+</div>
+
+<!-- ====== PROJECTS ====== -->
+<div class="section">
+  <div class="section-title">项目经历</div>
+
+  <!-- Project 1: LLM WAF -->
+  <div class="project">
+    <div class="project-top">
+      <span class="name">基于双层 WAF 架构的 LLM 安全攻防与自动化审计沙箱</span>
+      <span class="tech">Python · Streamlit · Pandas · SQLite · LLM API</span>
+    </div>
+    <ul>
+      <li>设计 <span class="highlight">"Regex 静态正则 + AI 语义意图"双层 WAF</span>：第一层 O(1) 正则拦截 80% 低级攻击；第二层 Flash 模型（Temperature 0.01）进行意图预审，有效阻断 Base64 注入、开发者模式提权、小说嵌套法等 <span class="highlight">高级 Prompt Injection</span></li>
+      <li>构建 <span class="highlight">Model Arena 多模型鲁棒性竞技场</span>，同一 Payload 并发探测强弱模型，通过控制变量法验证"推理能力与抗越狱正相关"结论，为模型选型提供量化依据</li>
+      <li>建立 <span class="highlight">三级威胁判定体系</span>——真实数据泄露（高危）、角色扮演崩溃/幻觉（中危）、安全拒绝（通过），解决传统二分法无法区分"真正攻破"与"模型胡说"的问题</li>
+      <li>基于 Pandas 构建 CSV 批量审计引擎，SQLite 全链路留存攻击日志，积累的负面样本集可用于后续 SFT/RLHF 安全对齐微调</li>
+    </ul>
+  </div>
+
+  <!-- Project 2: NucleiAI -->
+  <div class="project">
+    <div class="project-top">
+      <span class="name">NucleiAI — AI 驱动的智能漏洞管理与误报过滤平台</span>
+      <span class="tech">Python · FastAPI · Nuclei (Go) · Ollama · Jinja2 · httpx</span>
+    </div>
+    <ul>
+      <li>在 Nuclei 扫描引擎之上集成 <span class="highlight">本地 LLM（Ollama/qwen3:8b）</span>，设计"AI 批量语义分析 + 5 条确定性硬规则"二级过滤架构，将人工审核量降低 90%，综合准确率 90%+</li>
+      <li>AI 层经 <span class="highlight">5 轮 Prompt 迭代</span>（用场景化指引替代抽象规则），硬规则层兜底 HTML 转义检测、内部重定向判定等确定性场景；LLM 不可用时自动降级为纯规则模式</li>
+      <li>从零搭建 <span class="highlight">20 端点验证靶场</span>（14 个真实漏洞覆盖 OWASP Top 10 + 6 个误报干扰），编写 20 个 Nuclei YAML 检测模板，通过对照实验验证 AI 过滤效果</li>
+      <li>全栈工程闭环：FastAPI + Jinja2 仪表盘、httpx 指纹识别驱动智能选模、扫描 Diff 对比、一键 PDF 中文报告；~2800 行代码，<span class="highlight">Go → Python → Web 跨语言工具链</span>，已开源</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ====== ADDITIONAL ====== -->
+<div class="section">
+  <div class="section-title">其他</div>
+  <ul style="padding-left:17px;">
+    <li style="font-size:11.5px;"><b>技术博客：</b>github.com/Z-tianyuan 累计 30+ 篇安全学习笔记与项目复盘，含 SSRF 挖掘 SOP、NucleiAI 四周开发全记录等，体现完整的研究方法论与工程实践能力</li>
+    <li style="font-size:11.5px;"><b>漏洞狩猎方法论：</b>系统归档 SSRF / SQL 注入 / 访问控制 / 业务逻辑漏洞的研究笔记与挖掘经验</li>
+  </ul>
+</div>
+
+<!-- ====== SELF EVAL ====== -->
+<div class="section">
+  <div class="section-title">自我评价</div>
+  <div class="eval-row">
+    <div class="tag">大三唯一实习窗口，动手意愿强，不挑活</div>
+    <div class="tag">需求分析 → 代码落地能独立闭环</div>
+    <div class="tag">关注 AI + 安全交叉领域，理解 LLM 能力边界与安全风险</div>
+  </div>
+</div>
+
+<div class="footer">
+  任何项目均可当场白板讲解架构设计与关键决策 &nbsp;|&nbsp; NuceliAI 已开源：github.com/Z-tianyuan/NucleiAI
+</div>
+
+</body>
+</html>
