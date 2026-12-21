@@ -172,7 +172,7 @@ print(cmd('GET flag'))                      # ⑧ 读取 flag
 
 | 利用方式 | 命令示例 |
 |----------|----------|
-| 写入 Webshell | `CONFIG SET dir /var/www/html` + `SET shell "<?php ...?>"` |
+| 写入 Webshell | `CONFIG SET dir /var/www/html` + `SET shell "<php shell 载荷>"` |
 | 写入 SSH 公钥 | `CONFIG SET dir /root/.ssh` + 写入公钥 |
 | 写入计划任务 | `CONFIG SET dir /var/spool/cron` + 反弹 shell |
 | 主从复制 RCE | Redis 4.x/5.x 主从复制模块加载漏洞 |
